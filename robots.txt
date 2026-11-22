@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
 
+Agentmap: https://isaiahweb.pages.dev/ai-catalog.json
+
 Sitemap: https://isaiahweb.pages.dev/sitemap.xml

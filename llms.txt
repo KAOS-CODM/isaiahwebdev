@@ -1,0 +1,35 @@
+# Isaiah Yemi Adelowo — Portfolio
+
+> A personal developer portfolio presenting the projects, technical skills, learning credentials, resume and contact details of Isaiah Yemi Adelowo, a Computer Science student and full-stack web developer. The canonical site is https://isaiahweb.pages.dev; an independent copy is served at https://isaiahwebdev.onrender.com.
+
+This static website helps visitors and AI agents find what Isaiah has built, the technologies used, and how to reach him. Public content is served as HTML pages with JSON support data; projects and certificates are managed in a separate private CMS and API. The site does not publish MCP tools, A2A agents, or other callable agent services.
+
+## Public pages
+
+- [Home](https://isaiahweb.pages.dev/): Introduction and selected work.
+- [About](https://isaiahweb.pages.dev/about): Background, interests and technical focus.
+- [Projects](https://isaiahweb.pages.dev/projects): Published web applications and websites with technologies and case-study details.
+- [Learning and certificates](https://isaiahweb.pages.dev/certificates): Published credentials with issuer, date and verification details.
+- [Resume](https://isaiahweb.pages.dev/resume): Education, experience, skills and a downloadable CV.
+- [Contact](https://isaiahweb.pages.dev/contact): Contact form and public contact links.
+
+## Projects
+
+- [A.F. Bookstore](https://isaiahweb.pages.dev/project?slug=af-bookstore): Bookstore inventory and availability application.
+- [NimCircle](https://isaiahweb.pages.dev/project?slug=nimcircle): Group savings application built around the Nimiq ecosystem.
+- [Recipe Submission Website](https://isaiahweb.pages.dev/project?slug=recipe-submission-website): Full-stack recipe platform with authentication, comment sections, admin dashboards and search.
+- [Fintech Multipurpose Website](https://isaiahweb.pages.dev/project?slug=fintech-multipurpose-website): Fintech website with user and admin dashboards, authentication and dynamic content.
+- [Kaostech Corporate Website](https://isaiahweb.pages.dev/project?slug=kaostech-corporate-website): Technology startup website with authentication, dashboards and dynamic content.
+
+## Machine-readable resources
+
+- [llms.txt](https://isaiahweb.pages.dev/llms.txt): This concise Markdown guide to the portfolio.
+- [ai-catalog.json](https://isaiahweb.pages.dev/ai-catalog.json): ARD v0.91 JSON catalog of the site's public machine-readable resources.
+- [Projects data](https://isaiahweb.pages.dev/data/projects.json): Public JSON fallback used by the projects listing.
+- [Skills data](https://isaiahweb.pages.dev/data/skills.json): Public JSON used by the About page skills sections.
+- [Sitemap](https://isaiahweb.pages.dev/sitemap.xml): Public XML list of the main pages.
+
+## Optional
+
+- [Source repository](https://github.com/KAOS-CODM/isaiahwebdev): Frontend, CMS API and tests for this portfolio.
+- [Downloadable CV](https://isaiahweb.pages.dev/docs/Isaiah_Adelowo_CV.pdf): PDF copy of the resume.

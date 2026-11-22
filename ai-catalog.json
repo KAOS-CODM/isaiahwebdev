@@ -1,0 +1,33 @@
+{
+  "specVersion": "0.91",
+  "entries": [
+    {
+      "@context": "https://agenticresourcediscovery.org/context/v1",
+      "identifier": "urn:air:isaiahweb.pages.dev:portfolio:llms-txt",
+      "displayName": "Isaiah Yemi Adelowo Portfolio llms.txt",
+      "type": "application/llmstxt+md",
+      "url": "https://isaiahweb.pages.dev/llms.txt",
+      "description": "Concise Markdown overview of the portfolio with links to its public pages and machine-readable resources.",
+      "tags": ["portfolio", "documentation", "llms.txt"],
+      "representativeQueries": [
+        "give me an overview of Isaiah Yemi Adelowo's portfolio",
+        "where can I find links to Isaiah Adelowo's public pages",
+        "what kind of developer is Isaiah Adelowo"
+      ]
+    },
+    {
+      "@context": "https://agenticresourcediscovery.org/context/v1",
+      "identifier": "urn:air:isaiahweb.pages.dev:portfolio:projects-json",
+      "displayName": "Isaiah Yemi Adelowo Portfolio Projects JSON",
+      "type": "application/json",
+      "url": "https://isaiahweb.pages.dev/data/projects.json",
+      "description": "Public JSON fallback used by the portfolio's project listing, containing project titles, descriptions, technologies and public links.",
+      "tags": ["portfolio", "projects", "json"],
+      "representativeQueries": [
+        "what projects has Isaiah Adelowo built",
+        "show the web applications in Isaiah Adelowo's portfolio",
+        "which technologies are used in Isaiah Adelowo's projects"
+      ]
+    }
+  ]
+}
