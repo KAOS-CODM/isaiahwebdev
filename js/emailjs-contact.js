@@ -90,6 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     clearTimeout(timeout);
                     showSuccess();
+                    window.ga4Event?.('form_submit', { form_id: 'contact' });
 
                     setTimeout(() => {
                         form.reset();

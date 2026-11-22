@@ -370,7 +370,7 @@ Implemented SEO includes:
 
 The generated project markup is a snapshot of the production projects API. Keeping it fresh requires running the generator and deploying the updated static files; no publish webhook or build-time regeneration is configured in this repository. See [docs/static-project-generation.md](docs/static-project-generation.md).
 
-No analytics tags are configured in the frontend source. This README does not claim Search Console or Google Analytics configuration.
+The public frontend pages load Google Analytics 4 through the shared `js/analytics.js` module with measurement ID `G-LF7NQ6SE9X`; the private admin page is excluded. Search Console configuration is separate.
 
 ## Testing and quality assurance
 

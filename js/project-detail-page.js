@@ -38,6 +38,9 @@ const DEVELOPMENT_STATUS_LABELS = {
   archived: 'Archived',
 };
 
+/** Prevent a second view_project event if this module is initialized again. */
+let projectViewSentForSlug = '';
+
 function asText(value) {
   return typeof value === 'string' ? value.trim() : '';
 }
@@ -535,6 +538,22 @@ export function applyProjectMetadata(doc, project, siteUrl) {
   replaceJsonLd(doc, meta.jsonLd);
 }
 
+/**
+ * Send a view_project event only after a published project has resolved.
+ * The slug is a public, non-sensitive project identifier.
+ * @param {object} project - A normalized, renderable project.
+ * @param {Window} [win]
+ */
+function trackProjectView(project, win) {
+  if (!win || typeof win.ga4Event !== 'function') return;
+
+  const slug = asText(project && project.slug);
+  if (!slug || projectViewSentForSlug === slug) return;
+
+  projectViewSentForSlug = slug;
+  win.ga4Event('view_project', { project_id: slug });
+}
+
 /** Not-found/failure metadata: meaningful title, description and `noindex`. */
 export function applyNoindexMetadata(doc, title, description) {
   doc.title = title;
@@ -627,6 +646,7 @@ export async function initProjectPage(doc = document, win = window) {
     root.innerHTML = renderProjectContent(project);
     initGallery(root);
     applyProjectMetadata(doc, project, siteUrlFrom());
+    trackProjectView(project, win);
   } catch (error) {
     console.error(
       '[project] Failed to load project:',
