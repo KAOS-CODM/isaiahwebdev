@@ -1,0 +1,93 @@
+{
+  "services": [
+    {
+      "slug": "web-development",
+      "title": "Web Development",
+      "shortDescription": "Responsive websites and web applications built around clear business goals.",
+      "description": "I design and build responsive websites and web applications, from a focused landing page to a small product workflow. Each engagement covers implementation, review and handover.",
+      "category": "Web development",
+      "deliverables": ["Responsive implementation", "CMS integration", "Handover notes"],
+      "technologies": ["JavaScript", "Node.js"],
+      "image": {
+        "src": "https://res.cloudinary.com/dbdtvd1qj/image/upload/isaiahwebdev/services/web-development/cover.png",
+        "alt": "Web development service cover"
+      },
+      "seo": {
+        "metaTitle": "Web Development Services | Isaiah Adelowo",
+        "metaDescription": "Responsive websites and web applications built by Isaiah Adelowo.",
+        "ogImage": ""
+      },
+      "listings": [
+        {
+          "id": "listing-web-freelancer",
+          "platform": "Freelancer",
+          "label": "Web development projects on Freelancer",
+          "url": "https://www.freelancer.com/u/isaiahwebdev",
+          "preferred": true,
+          "order": 0
+        },
+        {
+          "id": "listing-web-upwork",
+          "platform": "Upwork",
+          "label": "Web development on Upwork",
+          "url": "https://www.upwork.com/freelancers/isaiahwebdev",
+          "preferred": false,
+          "order": 1
+        }
+      ],
+      "status": "published",
+      "order": 0,
+      "createdAt": "2026-11-20T09:00:00.000Z",
+      "updatedAt": "2026-11-25T09:00:00.000Z"
+    },
+    {
+      "slug": "ui-design",
+      "title": "UI Design",
+      "shortDescription": "Clean, accessible interface design for small product teams.",
+      "description": "Interface design for web products, including layout systems, component direction and handoff-ready specifications.",
+      "category": "Design",
+      "deliverables": ["Wireframes", "Component notes"],
+      "technologies": ["Figma"],
+      "image": null,
+      "seo": {
+        "metaTitle": "",
+        "metaDescription": "",
+        "ogImage": ""
+      },
+      "listings": [
+        {
+          "id": "listing-ui-fiverr",
+          "platform": "Fiverr",
+          "label": "UI design gig on Fiverr",
+          "url": "https://www.fiverr.com/isaiahwebdev",
+          "preferred": true,
+          "order": 0
+        }
+      ],
+      "status": "published",
+      "order": 1,
+      "createdAt": "2026-11-21T09:00:00.000Z",
+      "updatedAt": "2026-11-24T09:00:00.000Z"
+    },
+    {
+      "slug": "draft-service",
+      "title": "Draft Service",
+      "shortDescription": "This service must never appear in public responses or the sitemap.",
+      "description": "Draft content for internal review.",
+      "category": "Other",
+      "deliverables": [],
+      "technologies": [],
+      "image": null,
+      "seo": {
+        "metaTitle": "",
+        "metaDescription": "",
+        "ogImage": ""
+      },
+      "listings": [],
+      "status": "draft",
+      "order": 2,
+      "createdAt": "2026-11-22T09:00:00.000Z",
+      "updatedAt": "2026-11-26T09:00:00.000Z"
+    }
+  ]
+}

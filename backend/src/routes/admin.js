@@ -15,6 +15,14 @@
  *   POST   /projects/:slug/publish                 → set status = published
  *   POST   /projects/:slug/unpublish               → set status = draft
  *   GET    /projects/:slug/preview                 → authenticated HTML preview
+ *   GET    /services                               → list all services (incl. drafts)
+ *   POST   /services                               → create a service
+ *   GET    /services/:slug                         → read one service
+ *   PUT    /services/:slug                         → update a service
+ *   DELETE /services/:slug                         → delete a service
+ *   POST   /services/:slug/publish                 → set status = published
+ *   POST   /services/:slug/unpublish               → set status = draft
+ *   PATCH  /services/reorder                       → reorder services
  *   GET    /media/config                           → upload availability + limits (no secrets)
  *   POST   /media/images                           → upload one raw image to Cloudinary
  *   DELETE /media/images                           → delete one Cloudinary asset by publicId
@@ -59,6 +67,7 @@ const certStore = require('../lib/certificate-store');
 const { loadMediaConfig } = require('../lib/media-config');
 const { getMediaClient } = require('../lib/media-client');
 const media = require('../lib/media-service');
+const { createAdminServicesHandler } = require('./admin-services');
 const { loginRateLimiter, setupRateLimiter } = require('../lib/rate-limit');
 
 const ADMIN_PREFIX = '/api/admin';
@@ -211,6 +220,11 @@ async function requireAuth(req, res) {
   }
   return result.payload;
 }
+
+// Services share the same admin authentication as Projects and Certificates.
+// The handler is created here (after requireAuth is defined) to avoid a
+// circular module import.
+const adminServicesHandler = createAdminServicesHandler({ requireAuth });
 
 /**
  * Report whether the initial administrator still needs to be created. Public:
@@ -899,6 +913,13 @@ async function adminHandler(req, res, pathname) {
     }
     if (pathname.startsWith(`${ADMIN_PREFIX}/certificates/`)) {
       await handleCertificateItem(req, res, pathname);
+      return;
+    }
+    if (
+      pathname === `${ADMIN_PREFIX}/services` ||
+      pathname.startsWith(`${ADMIN_PREFIX}/services/`)
+    ) {
+      await adminServicesHandler(req, res, pathname);
       return;
     }
     sendJsonError(res, Errors.notFound('Admin route not found'));

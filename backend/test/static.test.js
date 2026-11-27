@@ -54,6 +54,8 @@ test('resolvePublicPath maps every extensionless HTML route', () => {
     '/about': 'about.html',
     '/projects': 'projects.html',
     '/project': 'project.html',
+    '/services': 'services.html',
+    '/service': 'service.html',
     '/certificates': 'certificates.html',
     '/resume': 'resume.html',
     '/contact': 'contact.html',
@@ -72,6 +74,8 @@ test('resolvePublicPath serves allowlisted directories with correct content type
     ['/css/styles.css', 'text/css; charset=utf-8'],
     ['/js/api-config.js', 'text/javascript; charset=utf-8'],
     ['/js/projects-schema.js', 'text/javascript; charset=utf-8'],
+    ['/js/services-schema.js', 'text/javascript; charset=utf-8'],
+    ['/css/services-public.css', 'text/css; charset=utf-8'],
     ['/data/projects.json', 'application/json; charset=utf-8'],
     ['/icon/favicon.ico', 'image/x-icon'],
     ['/logo/logo.png', 'image/png'],
@@ -143,6 +147,8 @@ test('isPublicStaticRequest matches only public path shapes', () => {
     '/about',
     '/admin',
     '/project',
+    '/services',
+    '/service',
     '/css/styles.css',
     '/data/projects.json',
     '/robots.txt',
@@ -172,7 +178,7 @@ test('isPublicStaticRequest matches only public path shapes', () => {
 
 test('serves every public HTML route over HTTP', async () => {
   await withServer(async (baseUrl) => {
-    for (const route of ['/', '/about', '/projects', '/project', '/certificates', '/resume', '/contact', '/admin']) {
+    for (const route of ['/', '/about', '/projects', '/project', '/services', '/service', '/certificates', '/resume', '/contact', '/admin']) {
       const res = await fetch(`${baseUrl}${route}`);
       assert.strictEqual(res.status, 200, route);
       assert.ok(res.headers.get('content-type').includes('text/html'), route);

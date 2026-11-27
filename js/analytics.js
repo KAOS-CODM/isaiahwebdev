@@ -48,6 +48,17 @@
         return (host || '').toLowerCase().replace(/^www\./, '');
     }
 
+    var SUPPRESS_ATTRIBUTE = 'data-analytics-suppress';
+
+    /**
+     * Service listing/contact links send their own detailed events. The generic
+     * handlers below skip those links so each interaction is counted once.
+     */
+    function suppressGenericEvent(anchor, eventName) {
+        var value = (anchor.getAttribute(SUPPRESS_ATTRIBUTE) || '').toLowerCase();
+        return value.split(/[\s,]+/).indexOf(String(eventName).toLowerCase()) !== -1;
+    }
+
     function contactMethod(href, host) {
         if (/^mailto:/i.test(href)) return 'email';
         if (/^tel:/i.test(href)) return 'phone';
@@ -91,12 +102,15 @@
         var host = normalizeHost(url.hostname);
         var method = contactMethod(href, host);
         if (method) {
-            window.ga4Event('contact_click', { contact_method: method });
+            if (!suppressGenericEvent(anchor, 'contact_click')) {
+                window.ga4Event('contact_click', { contact_method: method });
+            }
             return;
         }
 
         if (!/^https?:$/.test(url.protocol)) return;
         if (host === currentHost || OWN_HOSTS.has(host)) return;
+        if (suppressGenericEvent(anchor, 'outbound_click')) return;
 
         window.ga4Event('outbound_click', {
             link_domain: host,

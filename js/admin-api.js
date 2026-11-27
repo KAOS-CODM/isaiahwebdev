@@ -33,9 +33,13 @@ export function createAdminApi(options = {}) {
   const fetchImpl = options.fetch || ((...args) => fetch(...args));
   let base = options.base ? String(options.base).replace(/\/+$/, '') : '';
 
-  function projectPath(slug) {
-    return `${ADMIN_BASE_PATH}/projects/${encodeURIComponent(slug)}`;
-  }
+  function projectPath(slug) {
+    return `${ADMIN_BASE_PATH}/projects/${encodeURIComponent(slug)}`;
+  }
+
+  function servicePath(slug) {
+    return `${ADMIN_BASE_PATH}/services/${encodeURIComponent(slug)}`;
+  }
 
   async function call(path, { method = 'GET', body, raw, contentType, expect = 'json' } = {}) {
     const headers = {};
@@ -142,11 +146,51 @@ export function createAdminApi(options = {}) {
     unpublishProject(slug) {
       return call(`${projectPath(slug)}/unpublish`, { method: 'POST', body: {} });
     },
-    previewHtml(slug) {
-      return call(`${projectPath(slug)}/preview`, { expect: 'text' });
-    },
-
-    /** Upload availability and limits (never includes credentials). */
+    previewHtml(slug) {
+      return call(`${projectPath(slug)}/preview`, { expect: 'text' });
+    },
+
+    /** List all services for the authenticated admin, including drafts. */
+    listServices() {
+      return call(`${ADMIN_BASE_PATH}/services`);
+    },
+
+    /** Get one service by slug. */
+    getService(slug) {
+      return call(servicePath(slug));
+    },
+
+    /** Create a new service. */
+    createService(payload) {
+      return call(`${ADMIN_BASE_PATH}/services`, { method: 'POST', body: payload });
+    },
+
+    /** Update an existing service by slug. */
+    updateService(slug, payload) {
+      return call(servicePath(slug), { method: 'PUT', body: payload });
+    },
+
+    /** Delete a service by slug. */
+    deleteService(slug) {
+      return call(servicePath(slug), { method: 'DELETE' });
+    },
+
+    /** Publish a service by slug. */
+    publishService(slug) {
+      return call(`${servicePath(slug)}/publish`, { method: 'POST', body: {} });
+    },
+
+    /** Unpublish a service by slug. */
+    unpublishService(slug) {
+      return call(`${servicePath(slug)}/unpublish`, { method: 'POST', body: {} });
+    },
+
+    /** Reorder services with [{ slug, order }]. */
+    reorderServices(items) {
+      return call(`${ADMIN_BASE_PATH}/services/reorder`, { method: 'PATCH', body: { items } });
+    },
+
+    /** Upload availability and limits (never includes credentials). */
     mediaConfig() {
       return call(`${ADMIN_BASE_PATH}/media/config`);
     },
@@ -155,12 +199,14 @@ export function createAdminApi(options = {}) {
      * with its own content type, so no multipart parser is required server-side
      * and ordinary cookie-authenticated fetch is used.
      * @param {Blob} file
-     * @param {{ alt?: string, slug?: string, contentType?: string }} [options]
-     */
-    uploadImage(file, options = {}) {
-      const params = new URLSearchParams();
-      if (options.alt) params.set('alt', options.alt);
-      if (options.slug) params.set('slug', options.slug);
+     * @param {{ alt?: string, slug?: string, contentType?: string,
+     *   collection?: 'projects'|'services' }} [options]
+     */
+    uploadImage(file, options = {}) {
+      const params = new URLSearchParams();
+      if (options.alt) params.set('alt', options.alt);
+      if (options.slug) params.set('slug', options.slug);
+      if (options.collection === 'services') params.set('collection', 'services');
       const query = params.toString();
       return call(`${ADMIN_BASE_PATH}/media/images${query ? `?${query}` : ''}`, {
         method: 'POST',
@@ -168,7 +214,7 @@ export function createAdminApi(options = {}) {
         contentType: options.contentType || (file && file.type) || 'application/octet-stream',
       });
     },
-    /** Delete a Cloudinary asset that no project references. */
+    /** Delete a Cloudinary asset that no Project or Service references. */
     deleteImage(publicId) {
       return call(`${ADMIN_BASE_PATH}/media/images`, { method: 'DELETE', body: { publicId } });
     },

@@ -5,12 +5,12 @@
  * error envelopes. They are called from the admin router after authentication,
  * so every function assumes an authenticated admin.
  *
- * The Cloudinary upload and the MongoDB project write cannot be one atomic
+ * The Cloudinary upload and the MongoDB content write cannot be one atomic
  * transaction, so asset deletion is deliberately conservative:
  *   - nothing is deleted before the database write that removes the reference
  *     has succeeded;
- *   - an asset is only deleted when no project document references its
- *     `publicId` any more (so assets shared with another project are spared);
+ *   - an asset is only deleted when no Project or Service document references
+ *     its `publicId` any more (so shared assets are spared);
  *   - an image without a `publicId` is never treated as a deletable asset;
  *   - a cleanup failure is reported (never thrown away) and can be retried
  *     through `DELETE /api/admin/media/images`.
@@ -23,6 +23,14 @@ const { readJsonBody, readBinaryBody } = require('./request-body');
 const { publicMediaConfig } = require('./media-config');
 const { validateUpload } = require('./media-validation');
 const { COLLECTION_NAME, isValidSlug } = require('./project-store');
+const { COLLECTION_NAME: SERVICE_COLLECTION_NAME } = require('./service-store');
+
+/**
+ * Application-owned Services folder. It is hardcoded deliberately: adding an
+ * environment variable would change deployment configuration outside the
+ * approved scope.
+ */
+const SERVICES_FOLDER = 'isaiahwebdev/services';
 
 /** Longest accepted Cloudinary public id. */
 const MAX_PUBLIC_ID_LENGTH = 512;
@@ -48,22 +56,34 @@ function imageObjectPublicIds(images) {
     .filter(Boolean);
 }
 
+/** Extract a single object-form cover image public id. */
+function objectPublicId(image) {
+  if (!image || typeof image !== 'object' || Array.isArray(image)) return '';
+  return typeof image.publicId === 'string' ? image.publicId.trim() : '';
+}
+
 /**
- * Collect every Cloudinary public id referenced by any stored project.
+ * Collect every Cloudinary public id referenced by Projects and Services.
  * @param {import('mongodb').Db} db
  * @returns {Promise<Set<string>>}
  */
 async function referencedPublicIds(db) {
   const ids = new Set();
-  const docs = await db.collection(COLLECTION_NAME).find({}).toArray();
-  for (const doc of docs) {
+  const projectDocs = await db.collection(COLLECTION_NAME).find({}).toArray();
+  for (const doc of projectDocs) {
     for (const publicId of imageObjectPublicIds(doc && doc.images)) ids.add(publicId);
+  }
+
+  const serviceDocs = await db.collection(SERVICE_COLLECTION_NAME).find({}).toArray();
+  for (const doc of serviceDocs) {
+    const publicId = objectPublicId(doc && doc.image);
+    if (publicId) ids.add(publicId);
   }
   return ids;
 }
 
 /**
- * Whether any stored project references the given Cloudinary public id.
+ * Whether any stored Project or Service references the given Cloudinary public id.
  * @param {import('mongodb').Db} db
  * @param {string} publicId
  * @returns {Promise<boolean>}
@@ -75,11 +95,12 @@ async function isPublicIdReferenced(db, publicId) {
 }
 
 /**
- * Delete Cloudinary assets that are no longer referenced by any project.
+ * Delete Cloudinary assets that are no longer referenced by any Project or
+ * Service.
  *
  * Must be called only after the database write that removed the references has
  * succeeded. Failures are collected rather than thrown so a storage hiccup can
- * never corrupt or roll back a successful project write.
+ * never corrupt or roll back a successful content write.
  *
  * @param {object} options
  * @param {import('mongodb').Db} options.db
@@ -110,7 +131,7 @@ async function cleanupProjectAssets({ db, publicIds, client, logger = console })
   const failed = [];
 
   for (const publicId of unique) {
-    if (referenced.has(publicId)) continue; // still used by another project
+    if (referenced.has(publicId)) continue; // still used by another content record
     try {
       await client.deleteAsset(publicId);
       deleted.push(publicId);
@@ -129,21 +150,29 @@ async function cleanupProjectAssets({ db, publicIds, client, logger = console })
 
 /** Parse the small set of query parameters the upload endpoint accepts. */
 function parseUploadQuery(rawUrl) {
-  const empty = { alt: '', slug: '', filename: '' };
+  const empty = { alt: '', slug: '', filename: '', collection: 'projects' };
   try {
     const parsed = new URL(rawUrl || '/', 'http://localhost');
+    const collection = String(parsed.searchParams.get('collection') || '').trim().toLowerCase();
     return {
       alt: String(parsed.searchParams.get('alt') || '').trim().slice(0, MAX_ALT_LENGTH),
       slug: String(parsed.searchParams.get('slug') || '').trim(),
       filename: String(parsed.searchParams.get('filename') || '').trim().slice(0, 200),
+      collection: collection === 'services' ? 'services' : 'projects',
     };
   } catch {
     return empty;
   }
 }
 
-/** Nest uploads under a per-project folder when a valid slug is supplied. */
-function folderFor(config, slug) {
+/**
+ * Resolve the upload folder. Projects keep the configured folder; Services use
+ * the hardcoded application folder with an optional slug subfolder.
+ */
+function folderFor(config, slug, collection = 'projects') {
+  if (collection === 'services') {
+    return isValidSlug(slug) ? `${SERVICES_FOLDER}/${slug}` : SERVICES_FOLDER;
+  }
   return isValidSlug(slug) ? `${config.folder}/${slug}` : config.folder;
 }
 
@@ -194,7 +223,7 @@ async function handleImageUpload(req, res, { config, client }) {
 
   const query = parseUploadQuery(req.url);
   const uploaded = await client.uploadImage(buffer, {
-    folder: folderFor(config, query.slug),
+    folder: folderFor(config, query.slug, query.collection),
     filename: query.filename || undefined,
   });
 
@@ -236,7 +265,7 @@ async function handleImageDelete(req, res, { db, config, client }) {
   if (await isPublicIdReferenced(db, publicId)) {
     sendJsonError(
       res,
-      Errors.assetInUse('This image is still used by a project. Remove it from every project first.')
+      Errors.assetInUse('This image is still used by a project or service. Remove it everywhere first.')
     );
     return;
   }
@@ -248,7 +277,9 @@ async function handleImageDelete(req, res, { db, config, client }) {
 module.exports = {
   MAX_PUBLIC_ID_LENGTH,
   MAX_ALT_LENGTH,
+  SERVICES_FOLDER,
   imageObjectPublicIds,
+  objectPublicId,
   referencedPublicIds,
   isPublicIdReferenced,
   cleanupProjectAssets,

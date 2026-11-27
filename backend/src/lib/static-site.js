@@ -30,6 +30,8 @@ const HTML_ROUTES = new Map([
   ['/about', 'about.html'],
   ['/projects', 'projects.html'],
   ['/project', 'project.html'],
+  ['/services', 'services.html'],
+  ['/service', 'service.html'],
   ['/certificates', 'certificates.html'],
   ['/resume', 'resume.html'],
   ['/contact', 'contact.html'],

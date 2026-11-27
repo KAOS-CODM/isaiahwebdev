@@ -11,6 +11,7 @@ const { healthHandler } = require('./routes/health');
 const { notFoundHandler } = require('./routes/notFound');
 const { projectsHandler } = require('./routes/projects');
 const { certificatesHandler, certificateItemHandler } = require('./routes/certificates');
+const { servicesHandler, serviceItemHandler } = require('./routes/services');
 const { projectPagesHandler } = require('./routes/project-pages');
 const { adminHandler } = require('./routes/admin');
 const { staticHandler } = require('./routes/static');
@@ -18,6 +19,7 @@ const { isPublicStaticRequest, frontendServingEnabled } = require('./lib/static-
 const { setDb } = require('./lib/db-handle');
 const { ensureSlugIndex } = require('./lib/project-store');
 const { ensureCertificateIndexes } = require('./lib/certificate-store');
+const { ensureServiceIndexes } = require('./lib/service-store');
 const { Errors, sendJsonError } = require('./lib/errors');
 const { connect, close, getConnectionStatus } = require('./lib/db');
 
@@ -117,6 +119,21 @@ function dispatch(req, res) {
   if (pathname.startsWith("/api/content/certificates/")) {
     const slug = pathname.replace("/api/content/certificates/", "");
     certificateItemHandler(req, res, slug);
+    return;
+  }
+  // Public read-only Services API. The exact list path is checked before the
+  // detail prefix so "services" is never parsed as a slug.
+  if (pathname === "/api/content/services") {
+    publicReadCorsMiddleware(req, res, () => {
+      if (!res.writableEnded) servicesHandler(req, res);
+    });
+    return;
+  }
+  if (pathname.startsWith("/api/content/services/")) {
+    const slug = pathname.replace("/api/content/services/", "");
+    publicReadCorsMiddleware(req, res, () => {
+      if (!res.writableEnded) serviceItemHandler(req, res, slug);
+    });
     return;
   }
 
@@ -229,19 +246,19 @@ if (require.main === module) {
 
     // Then attempt MongoDB connection in background (non-blocking)
     connect()
-      .then(db => {
+      .then(async (db) => {
         console.log('MongoDB connection established');
         setDb(db);
-        // Ensure the unique slug index exists (approved). Fail-soft: a failure
-        // is logged but does not take the public site/API down; writes still
-        // guard against duplicates.
-        return ensureSlugIndex(db).catch(err => {
+        // Index creation is fail-soft: a failure is logged but does not take the
+        // public site/API down. Writes still guard against duplicate slugs.
+        await ensureSlugIndex(db).catch((err) => {
           console.warn('Could not ensure projects slug index:', err.message);
         });
-        // Ensure the certificate indexes exist (slug unique + status/order/issueDate).
-        // Fail-soft: a failure is logged but does not take the public site/API down.
-        return ensureCertificateIndexes(db).catch(err => {
+        await ensureCertificateIndexes(db).catch((err) => {
           console.warn('Could not ensure certificates indexes:', err.message);
+        });
+        await ensureServiceIndexes(db).catch((err) => {
+          console.warn('Could not ensure services indexes:', err.message);
         });
       })
       .catch(err => {

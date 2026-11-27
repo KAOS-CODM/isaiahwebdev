@@ -17,6 +17,25 @@ import {
   escapeHtml,
   isValidUrl,
 } from './certificates-schema.js';
+import {
+  PLATFORMS as SERVICE_PLATFORMS,
+  SECTION_ICONS as SERVICE_SECTION_ICONS,
+  SECTION_TYPES as SERVICE_SECTION_TYPES,
+  isValidUrl as isValidServiceUrl,
+  normalizeService as normalizeServiceRecord,
+  validateServiceInput as validateServiceSchema,
+} from './services-schema.js';
+import { renderServiceDetail } from './service-detail-page.js';
+import {
+  SECTION_LABELS as SERVICE_SECTION_LABELS,
+  addSection,
+  duplicateSection,
+  moveSection,
+  removeSection,
+  sectionTypeOptions,
+  setSectionEnabled,
+  updateSection,
+} from './service-sections.js';
 
 const api = createAdminApi();
 const el = (id) => document.getElementById(id);
@@ -99,6 +118,59 @@ const dom = {
     status: el('certificate-field-status'),
     displayOrder: el('certificate-field-displayOrder'),
   },
+
+  servicesView: el('services-view'),
+  servicesMessage: el('services-message'),
+  servicesTable: el('services-table'),
+  servicesTbody: el('services-tbody'),
+  servicesEmpty: el('services-empty'),
+  refreshServicesButton: el('refresh-services-button'),
+  dashboardServicesButton: el('services-dashboard-button'),
+  newServiceButton: el('service-new-button'),
+  servicesDashboardBackButton: el('services-dashboard-button-back'),
+
+  serviceEditor: el('service-editor'),
+  serviceEditorTitle: el('service-editor-title'),
+  serviceEditorMessage: el('service-editor-message'),
+  serviceForm: el('service-form'),
+  serviceSaveButton: el('service-save-button'),
+  serviceCancelButton: el('service-cancel-button'),
+  serviceDeliverablesEditor: el('service-deliverables-editor'),
+  serviceTechnologiesEditor: el('service-technologies-editor'),
+  serviceSectionsEditor: el('service-sections-editor'),
+  addServiceDeliverableButton: el('add-service-deliverable-button'),
+  addServiceTechnologyButton: el('add-service-technology-button'),
+  addServiceSectionButton: el('add-service-section-button'),
+  serviceSectionTypeDialog: el('service-section-type-dialog'),
+  serviceSectionTypeSelect: el('service-section-type-select'),
+  createServiceSectionButton: el('create-service-section-button'),
+  cancelServiceSectionTypeButton: el('cancel-service-section-type-button'),
+  servicePreviewPanel: el('service-preview-panel'),
+  servicePreviewFrame: el('service-preview-frame'),
+  servicePreviewContent: el('service-preview-content'),
+  servicePreviewDesktop: el('service-preview-desktop'),
+  servicePreviewMobile: el('service-preview-mobile'),
+  serviceListingsEditor: el('service-listings-editor'),
+  addServiceListingButton: el('add-service-listing-button'),
+  serviceUploadImageButton: el('service-upload-image-button'),
+  serviceImageUploadInput: el('service-image-upload-input'),
+  serviceRemoveImageButton: el('service-remove-image-button'),
+  serviceImageStatus: el('service-image-status'),
+  serviceFields: {
+    title: el('service-field-title'),
+    slug: el('service-field-slug'),
+    category: el('service-field-category'),
+    shortDescription: el('service-field-shortDescription'),
+    description: el('service-field-description'),
+    imageSrc: el('service-field-imageSrc'),
+    imageAlt: el('service-field-imageAlt'),
+    imagePublicId: el('service-field-imagePublicId'),
+    metaTitle: el('service-field-metaTitle'),
+    metaDescription: el('service-field-metaDescription'),
+    ogImage: el('service-field-ogImage'),
+    status: el('service-field-status'),
+    order: el('service-field-order'),
+  },
 };
 
 let mediaConfig = null;
@@ -108,6 +180,14 @@ let editingSlug = null;
 let editingCertificateSlug = null;
 let certificateRecords = [];
 let certificateSaving = false;
+
+let editingServiceSlug = null;
+let serviceRecords = [];
+let serviceSaving = false;
+let serviceUploading = false;
+let serviceNewImagePublicId = '';
+let serviceSections = [];
+let serviceNewSectionImageIds = new Set();
 
 // ---------------------------------------------------------------------------
 // General helpers
@@ -756,6 +836,11 @@ function hideCertificateViews() {
   if (dom.certificateEditor) dom.certificateEditor.hidden = true;
 }
 
+function hideServiceViews() {
+  if (dom.servicesView) dom.servicesView.hidden = true;
+  if (dom.serviceEditor) dom.serviceEditor.hidden = true;
+}
+
 function showSetup() {
   dom.configError.hidden = true;
   dom.setupView.hidden = false;
@@ -763,6 +848,7 @@ function showSetup() {
   dom.dashboardView.hidden = true;
   dom.editorView.hidden = true;
   hideCertificateViews();
+  hideServiceViews();
   dom.logoutButton.hidden = true;
 }
 
@@ -772,6 +858,7 @@ function showLogin() {
   dom.dashboardView.hidden = true;
   dom.editorView.hidden = true;
   hideCertificateViews();
+  hideServiceViews();
   dom.logoutButton.hidden = true;
 }
 
@@ -781,6 +868,7 @@ function showDashboard() {
   dom.dashboardView.hidden = false;
   dom.editorView.hidden = true;
   hideCertificateViews();
+  hideServiceViews();
   dom.logoutButton.hidden = false;
 }
 
@@ -854,6 +942,7 @@ function showEditor(project) {
   dom.loginView.hidden = true;
   dom.dashboardView.hidden = true;
   hideCertificateViews();
+  hideServiceViews();
   dom.editorView.hidden = false;
   dom.logoutButton.hidden = false;
 
@@ -867,6 +956,7 @@ function showCertificatesView() {
   dom.loginView.hidden = true;
   dom.dashboardView.hidden = true;
   dom.editorView.hidden = true;
+  hideServiceViews();
   dom.certificatesView.hidden = false;
   dom.logoutButton.hidden = false;
 
@@ -1678,6 +1768,1014 @@ function previewCertificateFromForm() {
 }
 
 // ---------------------------------------------------------------------------
+// Services (independent CMS section)
+// ---------------------------------------------------------------------------
+
+function serviceField(name) {
+  const field = dom.serviceFields[name];
+  return field ? field.value.trim() : '';
+}
+
+function setServiceField(name, next) {
+  const field = dom.serviceFields[name];
+  if (field) field.value = next == null ? '' : String(next);
+}
+
+function serviceMessage(message, kind) {
+  setMessage(dom.serviceEditorMessage, message, kind);
+}
+
+function newServiceListingId() {
+  if (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID();
+  }
+  return `listing-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function makeListingRow(listing = {}) {
+  const row = document.createElement('div');
+  row.className = 'listing-row';
+  row.dataset.id = listing.id || newServiceListingId();
+
+  const platform = document.createElement('select');
+  platform.className = 'listing-platform';
+  platform.setAttribute('aria-label', 'Marketplace platform');
+  for (const name of SERVICE_PLATFORMS) {
+    const option = document.createElement('option');
+    option.value = name;
+    option.textContent = name;
+    platform.appendChild(option);
+  }
+  platform.value = SERVICE_PLATFORMS.includes(listing.platform) ? listing.platform : 'Other';
+
+  const label = document.createElement('input');
+  label.type = 'text';
+  label.className = 'listing-label';
+  label.maxLength = 200;
+  label.placeholder = 'Listing label';
+  label.value = listing.label || '';
+  label.setAttribute('aria-label', 'Listing label');
+
+  const url = document.createElement('input');
+  url.type = 'url';
+  url.className = 'listing-url';
+  url.maxLength = 2048;
+  url.placeholder = 'https://…';
+  url.value = listing.url || '';
+  url.setAttribute('aria-label', 'Listing URL');
+
+  const preferredLabel = document.createElement('label');
+  const preferred = document.createElement('input');
+  preferred.type = 'radio';
+  preferred.className = 'listing-preferred';
+  preferred.name = 'service-preferred-listing';
+  preferred.checked = listing.preferred === true;
+  preferredLabel.append(preferred, document.createTextNode('Preferred'));
+
+  const order = document.createElement('input');
+  order.type = 'number';
+  order.className = 'listing-order';
+  order.min = '0';
+  order.step = '1';
+  order.value = String(Number.isFinite(Number(listing.order)) ? listing.order : 0);
+  order.setAttribute('aria-label', 'Listing order');
+
+  const actions = document.createElement('div');
+  actions.className = 'listing-actions';
+  actions.append(
+    makeButton('↑', 'secondary', () => moveListingRow(row, -1)),
+    makeButton('↓', 'secondary', () => moveListingRow(row, 1)),
+    makeButton('Remove', 'secondary', () => {
+      row.remove();
+      ensureServicePreferredListing();
+    })
+  );
+
+  row.append(platform, label, url, preferredLabel, order, actions);
+  return row;
+}
+
+function serviceListingRows() {
+  return dom.serviceListingsEditor
+    ? Array.from(dom.serviceListingsEditor.querySelectorAll('.listing-row'))
+    : [];
+}
+
+function ensureServicePreferredListing() {
+  const rows = serviceListingRows();
+  if (rows.length === 0) return;
+  if (rows.some((row) => row.querySelector('.listing-preferred').checked)) return;
+  rows[0].querySelector('.listing-preferred').checked = true;
+}
+
+function renderServiceListings(listings) {
+  if (!dom.serviceListingsEditor) return;
+  dom.serviceListingsEditor.textContent = '';
+
+  const items = Array.isArray(listings) && listings.length ? listings : [{}];
+  for (const listing of items) {
+    dom.serviceListingsEditor.appendChild(makeListingRow(listing));
+  }
+  ensureServicePreferredListing();
+}
+
+function moveListingRow(row, direction) {
+  const sibling = direction < 0 ? row.previousElementSibling : row.nextElementSibling;
+  if (!sibling || !dom.serviceListingsEditor) return;
+  if (direction < 0) dom.serviceListingsEditor.insertBefore(row, sibling);
+  else dom.serviceListingsEditor.insertBefore(sibling, row);
+}
+
+function readServiceListings() {
+  return serviceListingRows().map((row, index) => ({
+    id: row.dataset.id || newServiceListingId(),
+    platform: row.querySelector('.listing-platform').value,
+    label: row.querySelector('.listing-label').value.trim(),
+    url: row.querySelector('.listing-url').value.trim(),
+    preferred: row.querySelector('.listing-preferred').checked === true,
+    order: index,
+  }));
+}
+
+function newServiceSectionId() {
+  if (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') {
+    return `section-${globalThis.crypto.randomUUID().slice(0, 12)}`;
+  }
+  return `section-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function sectionLabel(type) {
+  return SERVICE_SECTION_LABELS[type] || type;
+}
+
+function cloneSectionValue(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function makeSectionField(labelText, control) {
+  const label = document.createElement('label');
+  label.textContent = labelText;
+  label.appendChild(control);
+  return label;
+}
+
+function makeSectionInput(value, attrs = {}) {
+  const input = document.createElement('input');
+  input.type = attrs.type || 'text';
+  input.value = value == null ? '' : String(value);
+  for (const [key, attrValue] of Object.entries(attrs)) {
+    if (key !== 'type') input.setAttribute(key, String(attrValue));
+  }
+  return input;
+}
+
+function makeSectionTextarea(value, attrs = {}) {
+  const textarea = document.createElement('textarea');
+  textarea.value = value == null ? '' : String(value);
+  for (const [key, attrValue] of Object.entries(attrs)) {
+    textarea.setAttribute(key, String(attrValue));
+  }
+  return textarea;
+}
+
+function addSectionItem(id, kind) {
+  const section = serviceSections.find((item) => item.id === id);
+  if (!section) return;
+  const content = cloneSectionValue(section.content);
+  if (!Array.isArray(content.items)) content.items = [];
+  content.items.push(kind === 'feature' ? { title: '', description: '', icon: '' } : '');
+  serviceSections = updateSection(serviceSections, id, { content });
+  renderServiceSectionsEditor();
+  updateServicePreview();
+}
+
+function removeSectionItem(id, index) {
+  const section = serviceSections.find((item) => item.id === id);
+  if (!section || !Array.isArray(section.content.items)) return;
+  const content = cloneSectionValue(section.content);
+  content.items.splice(index, 1);
+  serviceSections = updateSection(serviceSections, id, { content });
+  renderServiceSectionsEditor();
+  updateServicePreview();
+}
+
+function renderSectionListItems(section, container) {
+  const items = Array.isArray(section.content.items) ? section.content.items : [];
+  items.forEach((item, index) => {
+    const row = document.createElement('div');
+    row.className = 'list-row';
+    row.appendChild(
+      makeSectionInput(item, {
+        'data-section-id': section.id,
+        'data-content-field': 'items',
+        'data-item-index': index,
+        'aria-label': `${sectionLabel(section.type)} item ${index + 1}`,
+      })
+    );
+    row.appendChild(
+      makeButton('Remove', 'secondary', () => removeSectionItem(section.id, index))
+    );
+    container.appendChild(row);
+  });
+}
+
+function renderSectionFeatures(section, container) {
+  const items = Array.isArray(section.content.items) ? section.content.items : [];
+  items.forEach((item, index) => {
+    const feature = item && typeof item === 'object' ? item : {};
+    const row = document.createElement('div');
+    row.className = 'feature-editor-row';
+
+    const icon = document.createElement('select');
+    const empty = document.createElement('option');
+    empty.value = '';
+    empty.textContent = 'No icon';
+    icon.appendChild(empty);
+    for (const name of SERVICE_SECTION_ICONS) {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = name.replace('fa-', '');
+      icon.appendChild(option);
+    }
+    icon.value = feature.icon || '';
+    icon.setAttribute('data-section-id', section.id);
+    icon.setAttribute('data-content-field', 'items');
+    icon.setAttribute('data-item-index', String(index));
+    icon.setAttribute('data-feature-field', 'icon');
+    icon.setAttribute('aria-label', `Feature ${index + 1} icon`);
+
+    row.append(
+      makeSectionInput(feature.title, {
+        'data-section-id': section.id,
+        'data-content-field': 'items',
+        'data-item-index': index,
+        'data-feature-field': 'title',
+        placeholder: 'Feature title',
+        'aria-label': `Feature ${index + 1} title`,
+      }),
+      makeSectionInput(feature.description, {
+        'data-section-id': section.id,
+        'data-content-field': 'items',
+        'data-item-index': index,
+        'data-feature-field': 'description',
+        placeholder: 'Feature description',
+        'aria-label': `Feature ${index + 1} description`,
+      }),
+      icon,
+      makeButton('Remove', 'secondary', () => removeSectionItem(section.id, index))
+    );
+    container.appendChild(row);
+  });
+}
+
+function makeSectionCard(section, index) {
+  const card = document.createElement('article');
+  card.className = `service-section-card${section.enabled === false ? ' is-disabled' : ''}`;
+  card.dataset.sectionId = section.id;
+
+  const header = document.createElement('div');
+  header.className = 'service-section-card__header';
+
+  const title = document.createElement('span');
+  title.className = 'service-section-card__type';
+  title.textContent = `${index + 1}. ${sectionLabel(section.type)}`;
+
+  const actions = document.createElement('div');
+  actions.className = 'service-section-card__actions';
+  const enabledLabel = document.createElement('label');
+  const enabled = document.createElement('input');
+  enabled.type = 'checkbox';
+  enabled.checked = section.enabled !== false;
+  enabled.setAttribute('data-section-id', section.id);
+  enabled.setAttribute('data-field', 'enabled');
+  enabled.setAttribute('aria-label', `Show ${sectionLabel(section.type)} section`);
+  enabledLabel.append(enabled, document.createTextNode(' Enabled'));
+  actions.append(
+    enabledLabel,
+    makeButton('↑', 'secondary', () => moveServiceSection(section.id, -1)),
+    makeButton('↓', 'secondary', () => moveServiceSection(section.id, 1)),
+    makeButton('Duplicate', 'secondary', () => duplicateServiceSection(section.id)),
+    makeButton('Delete', 'danger', () => deleteServiceSection(section.id))
+  );
+  header.append(title, actions);
+  card.appendChild(header);
+
+  const fields = document.createElement('div');
+  fields.className = 'service-section-card__fields';
+  fields.appendChild(
+    makeSectionField(
+      'Heading',
+      makeSectionInput(section.heading, {
+        'data-section-id': section.id,
+        'data-field': 'heading',
+        maxlength: '200',
+        placeholder: 'Optional heading',
+      })
+    )
+  );
+  fields.appendChild(
+    makeSectionField(
+      'Intro text',
+      makeSectionTextarea(section.intro, {
+        'data-section-id': section.id,
+        'data-field': 'intro',
+        maxlength: '500',
+        placeholder: 'Optional introduction',
+      })
+    )
+  );
+
+  const content = section.content && typeof section.content === 'object' ? section.content : {};
+  if (section.type === 'richText' || section.type === 'callout') {
+    fields.appendChild(
+      makeSectionField(
+        'Text',
+        makeSectionTextarea(content.text, {
+          'data-section-id': section.id,
+          'data-content-field': 'text',
+          maxlength: '4000',
+          placeholder: 'Use **bold**, *italic* and [link](https://…)',
+        })
+      )
+    );
+    if (section.type === 'callout') {
+      const style = document.createElement('select');
+      for (const name of ['info', 'highlight', 'note']) {
+        const option = document.createElement('option');
+        option.value = name;
+        option.textContent = name;
+        style.appendChild(option);
+      }
+      style.value = content.style || 'info';
+      style.setAttribute('data-section-id', section.id);
+      style.setAttribute('data-content-field', 'style');
+      style.setAttribute('aria-label', 'Callout style');
+      fields.appendChild(makeSectionField('Style', style));
+    }
+  } else if (section.type === 'bulletList' || section.type === 'numberedList') {
+    const list = document.createElement('div');
+    list.className = 'list-editor';
+    renderSectionListItems(section, list);
+    fields.appendChild(makeSectionField('List items', list));
+    fields.appendChild(
+      makeButton('+ Add item', 'secondary', () => addSectionItem(section.id, 'item'))
+    );
+  } else if (section.type === 'featureGrid') {
+    const featureList = document.createElement('div');
+    featureList.className = 'list-editor';
+    renderSectionFeatures(section, featureList);
+    fields.appendChild(makeSectionField('Features', featureList));
+    fields.appendChild(
+      makeButton('+ Add feature', 'secondary', () => addSectionItem(section.id, 'feature'))
+    );
+  } else if (section.type === 'image') {
+    const src = makeSectionInput(content.src, {
+      'data-section-id': section.id,
+      'data-content-field': 'src',
+      maxlength: '2048',
+      placeholder: 'https://… or /path.png',
+    });
+    const file = document.createElement('input');
+    file.type = 'file';
+    file.hidden = true;
+    file.accept = 'image/png,image/jpeg,image/webp,image/gif';
+    file.setAttribute('data-section-id', section.id);
+    file.setAttribute('data-section-image-upload', 'true');
+    fields.appendChild(makeSectionField('Image URL', src));
+    fields.append(
+      file,
+      makeButton('Upload image', 'secondary', () => file.click())
+    );
+    fields.appendChild(
+      makeSectionField(
+        'Alternative text',
+        makeSectionInput(content.alt, {
+          'data-section-id': section.id,
+          'data-content-field': 'alt',
+          maxlength: '300',
+        })
+      )
+    );
+    fields.appendChild(
+      makeSectionField(
+        'Caption',
+        makeSectionInput(content.caption, {
+          'data-section-id': section.id,
+          'data-content-field': 'caption',
+          maxlength: '300',
+        })
+      )
+    );
+  } else {
+    const hint = document.createElement('p');
+    hint.className = 'hint';
+    hint.textContent =
+      section.type === 'deliverables'
+        ? 'Uses the structured Deliverables list above.'
+        : 'Uses the structured Technologies list above.';
+    fields.appendChild(hint);
+  }
+
+  card.appendChild(fields);
+  return card;
+}
+
+function renderServiceSectionsEditor() {
+  if (!dom.serviceSectionsEditor) return;
+  dom.serviceSectionsEditor.textContent = '';
+  serviceSections.forEach((section, index) => {
+    dom.serviceSectionsEditor.appendChild(makeSectionCard(section, index));
+  });
+}
+
+function handleServiceSectionInput(event) {
+  const target = event.target;
+  if (!target || !target.dataset || !target.dataset.sectionId) return;
+  const id = target.dataset.sectionId;
+  const section = serviceSections.find((item) => item.id === id);
+  if (!section) return;
+
+  if (target.dataset.field === 'enabled') {
+    serviceSections = setSectionEnabled(serviceSections, id, target.checked);
+  } else if (target.dataset.field) {
+    serviceSections = updateSection(serviceSections, id, {
+      [target.dataset.field]: target.value,
+    });
+  } else if (target.dataset.contentField) {
+    const content = cloneSectionValue(section.content);
+    const index = Number(target.dataset.itemIndex);
+    if (target.dataset.contentField === 'items' && Number.isInteger(index)) {
+      if (!Array.isArray(content.items)) content.items = [];
+      if (target.dataset.featureField) {
+        content.items[index] = {
+          ...(content.items[index] || {}),
+          [target.dataset.featureField]: target.value,
+        };
+      } else {
+        content.items[index] = target.value;
+      }
+    } else {
+      content[target.dataset.contentField] = target.value;
+    }
+    serviceSections = updateSection(serviceSections, id, { content });
+  } else {
+    return;
+  }
+
+  const card = dom.serviceSectionsEditor
+    ? dom.serviceSectionsEditor.querySelector(`[data-section-id="${id}"]`)
+    : null;
+  if (card) {
+    const current = serviceSections.find((item) => item.id === id);
+    card.classList.toggle('is-disabled', Boolean(current && current.enabled === false));
+  }
+  updateServicePreview();
+}
+
+async function uploadServiceSectionImage(id, file) {
+  if (!file) return;
+  const section = serviceSections.find((item) => item.id === id);
+  if (!section) return;
+
+  if (!mediaConfig) await loadMediaConfig();
+  if (!mediaConfig || mediaConfig.configured !== true) {
+    serviceMessage('Image uploads are not configured. You can paste an image URL instead.', 'error');
+    return;
+  }
+
+  try {
+    const result = await api.uploadImage(file, {
+      alt: section.content && section.content.alt ? section.content.alt : '',
+      slug: editingServiceSlug || serviceField('slug'),
+      collection: 'services',
+    });
+    const image = result && result.image ? result.image : {};
+    serviceSections = updateSection(serviceSections, id, {
+      content: { src: image.src || '', alt: image.alt || '' },
+    });
+    renderServiceSectionsEditor();
+    updateServicePreview();
+    serviceMessage('Section image uploaded.', 'ok');
+  } catch (error) {
+    serviceMessage(
+      error && error.message ? error.message : 'Section image upload failed',
+      'error'
+    );
+  }
+}
+
+function populateServiceSectionTypeOptions() {
+  const select = dom.serviceSectionTypeSelect;
+  if (!select) return;
+
+  select.textContent = '';
+  for (const option of sectionTypeOptions()) {
+    const element = document.createElement('option');
+    element.value = option.value;
+    element.textContent = option.label;
+    select.appendChild(element);
+  }
+}
+
+function openServiceSectionTypeDialog() {
+  const dialog = dom.serviceSectionTypeDialog;
+  const select = dom.serviceSectionTypeSelect;
+  if (!dialog || !select) return;
+
+  select.value = SERVICE_SECTION_TYPES[0];
+  if (typeof dialog.showModal === 'function') dialog.showModal();
+  else dialog.setAttribute('open', '');
+  select.focus();
+}
+
+function closeServiceSectionTypeDialog() {
+  const dialog = dom.serviceSectionTypeDialog;
+  if (!dialog) return;
+  if (typeof dialog.close === 'function') dialog.close();
+  else dialog.removeAttribute('open');
+}
+
+function createSelectedServiceSection() {
+  const type = dom.serviceSectionTypeSelect ? dom.serviceSectionTypeSelect.value : '';
+  closeServiceSectionTypeDialog();
+  addServiceSection(type);
+}
+
+function addServiceSection(type) {
+  if (!SERVICE_SECTION_TYPES.includes(type)) return;
+  serviceSections = addSection(serviceSections, type, newServiceSectionId());
+  renderServiceSectionsEditor();
+  updateServicePreview();
+}
+
+function duplicateServiceSection(id) {
+  serviceSections = duplicateSection(serviceSections, id, newServiceSectionId());
+  renderServiceSectionsEditor();
+  updateServicePreview();
+}
+
+function deleteServiceSection(id) {
+  const section = serviceSections.find((item) => item.id === id);
+  if (!section) return;
+  const label = sectionLabel(section.type);
+  if (!window.confirm(`Delete this ${label} section? This cannot be undone.`)) return;
+  serviceSections = removeSection(serviceSections, id);
+  renderServiceSectionsEditor();
+  updateServicePreview();
+}
+
+function moveServiceSection(id, direction) {
+  serviceSections = moveSection(serviceSections, id, direction);
+  renderServiceSectionsEditor();
+  updateServicePreview();
+}
+
+function updateServicePreview() {
+  if (!dom.servicePreviewContent) return;
+  if (!dom.servicePreviewPanel) return;
+  const payload = collectServicePayload();
+  const record = normalizeServiceRecord(payload);
+  const markup = renderServiceDetail(record).replace(
+    'id="service-content"',
+    'id="service-preview-inner"'
+  );
+  dom.servicePreviewContent.innerHTML = markup;
+}
+
+function setServicePreviewMode(mode) {
+  if (!dom.servicePreviewFrame) return;
+  const mobile = mode === 'mobile';
+  dom.servicePreviewFrame.className = `service-preview-frame service-preview-frame--${
+    mobile ? 'mobile' : 'desktop'
+  }`;
+  if (dom.servicePreviewDesktop) {
+    dom.servicePreviewDesktop.setAttribute('aria-pressed', mobile ? 'false' : 'true');
+  }
+  if (dom.servicePreviewMobile) {
+    dom.servicePreviewMobile.setAttribute('aria-pressed', mobile ? 'true' : 'false');
+  }
+}
+
+function serviceImagePayload() {
+  const src = serviceField('imageSrc');
+  if (!src) return null;
+  const image = { src, alt: serviceField('imageAlt') };
+  const publicId = serviceField('imagePublicId');
+  if (publicId) image.publicId = publicId;
+  return image;
+}
+
+function setServiceImageStatus(message, kind) {
+  if (!dom.serviceImageStatus) return;
+  dom.serviceImageStatus.textContent = message || '';
+  dom.serviceImageStatus.className = `image-status${kind ? ` ${kind}` : ''}`;
+}
+
+async function uploadServiceImage(file) {
+  if (!file || serviceUploading) return;
+  serviceUploading = true;
+  setServiceImageStatus('Uploading cover image…', 'uploading');
+
+  if (!mediaConfig) await loadMediaConfig();
+  if (!mediaConfig || mediaConfig.configured !== true) {
+    serviceUploading = false;
+    setServiceImageStatus('Image uploads are not configured. You can still paste an image URL.', 'error');
+    return;
+  }
+
+  try {
+    const result = await api.uploadImage(file, {
+      alt: serviceField('imageAlt'),
+      slug: editingServiceSlug || serviceField('slug'),
+      collection: 'services',
+    });
+    const image = result && result.image ? result.image : {};
+    setServiceField('imageSrc', image.src || '');
+    setServiceField('imageAlt', image.alt || '');
+    setServiceField('imagePublicId', image.publicId || '');
+    serviceNewImagePublicId = image.publicId || '';
+    setServiceImageStatus('Cover image uploaded.', 'ok');
+  } catch (error) {
+    setServiceImageStatus(
+      error && error.message ? error.message : 'Upload failed',
+      'error'
+    );
+  } finally {
+    serviceUploading = false;
+  }
+}
+
+async function removeServiceImage() {
+  const publicId = serviceField('imagePublicId');
+  setServiceField('imageSrc', '');
+  setServiceField('imageAlt', '');
+  setServiceField('imagePublicId', '');
+
+  if (publicId && publicId === serviceNewImagePublicId) {
+    try {
+      await api.deleteImage(publicId);
+    } catch {
+      // Best-effort cleanup; the service record no longer references the asset.
+    }
+  }
+  serviceNewImagePublicId = '';
+  setServiceImageStatus('Cover image removed.', 'ok');
+}
+
+function collectServicePayload() {
+  const order = serviceField('order');
+  const payload = {
+    title: serviceField('title'),
+    slug: serviceField('slug'),
+    category: serviceField('category'),
+    shortDescription: serviceField('shortDescription'),
+    description: serviceField('description'),
+    deliverables: readList(dom.serviceDeliverablesEditor),
+    technologies: readList(dom.serviceTechnologiesEditor),
+    sections: cloneSectionValue(serviceSections),
+    image: serviceImagePayload(),
+    listings: readServiceListings(),
+    seo: {
+      metaTitle: serviceField('metaTitle'),
+      metaDescription: serviceField('metaDescription'),
+      ogImage: serviceField('ogImage'),
+    },
+    status: serviceField('status') || 'draft',
+  };
+  if (order !== '') payload.order = Number(order);
+  return payload;
+}
+
+function validateServicePayload(payload) {
+  const errors = validateServiceSchema(payload);
+  return errors.length ? errors[0] : '';
+}
+
+function sortServiceRecords(records) {
+  return [...records].sort((a, b) => {
+    const orderA = Number.isFinite(Number(a.order)) ? Number(a.order) : 0;
+    const orderB = Number.isFinite(Number(b.order)) ? Number(b.order) : 0;
+    if (orderA !== orderB) return orderA - orderB;
+    return String(a.title || '').localeCompare(String(b.title || ''));
+  });
+}
+
+function showServiceLoading() {
+  if (!dom.servicesTbody) return;
+  dom.servicesTbody.textContent = '';
+  const row = document.createElement('tr');
+  const cell = document.createElement('td');
+  cell.colSpan = 6;
+  cell.textContent = 'Loading services…';
+  row.appendChild(cell);
+  dom.servicesTbody.appendChild(row);
+}
+
+function renderServicesTable() {
+  if (!dom.servicesTbody) return;
+  dom.servicesTbody.textContent = '';
+  const records = sortServiceRecords(serviceRecords);
+
+  if (records.length === 0) {
+    if (dom.servicesEmpty) dom.servicesEmpty.hidden = false;
+    return;
+  }
+  if (dom.servicesEmpty) dom.servicesEmpty.hidden = true;
+
+  for (const service of records) {
+    const row = document.createElement('tr');
+    const title = document.createElement('td');
+    title.textContent = service.title || '';
+    const slug = document.createElement('td');
+    slug.textContent = service.slug || '';
+
+    const platforms = document.createElement('td');
+    const names = Array.isArray(service.listings)
+      ? [...new Set(service.listings.map((listing) => listing.platform).filter(Boolean))]
+      : [];
+    platforms.textContent = names.join(', ') || '—';
+
+    const status = document.createElement('td');
+    const pill = document.createElement('span');
+    pill.className = `pill ${service.status === 'published' ? 'published' : 'draft'}`;
+    pill.textContent = service.status === 'published' ? 'Published' : 'Draft';
+    status.appendChild(pill);
+
+    const order = document.createElement('td');
+    order.textContent = String(Number.isFinite(Number(service.order)) ? service.order : 0);
+
+    const actions = document.createElement('td');
+    actions.className = 'actions';
+    actions.append(
+      actionButton('Edit', () => editService(service.slug)),
+      actionButton(
+        service.status === 'published' ? 'Unpublish' : 'Publish',
+        () => runServiceAction(
+          () => (
+            service.status === 'published'
+              ? api.unpublishService(service.slug)
+              : api.publishService(service.slug)
+          ),
+          service.status === 'published' ? 'Service unpublished' : 'Service published'
+        )
+      ),
+      actionButton('↑', () => moveServiceOrder(service.slug, -1), 'secondary'),
+      actionButton('↓', () => moveServiceOrder(service.slug, 1), 'secondary'),
+      actionButton('Delete', () => deleteService(service), 'danger')
+    );
+
+    row.append(title, slug, platforms, status, order, actions);
+    dom.servicesTbody.appendChild(row);
+  }
+}
+
+async function loadServices() {
+  if (!dom.servicesTbody) return;
+  try {
+    const data = await api.listServices();
+    serviceRecords = Array.isArray(data && data.services) ? data.services : [];
+    renderServicesTable();
+  } catch (error) {
+    if (error && error.status === 401) {
+      handleError(error, dom.servicesMessage);
+      return;
+    }
+    setMessage(
+      dom.servicesMessage,
+      error && error.message ? error.message : 'Unable to load services',
+      'error'
+    );
+  }
+}
+
+async function runServiceAction(action, successMessage) {
+  try {
+    await action();
+    setMessage(dom.servicesMessage, successMessage, 'ok');
+    await loadServices();
+  } catch (error) {
+    handleError(error, dom.servicesMessage);
+  }
+}
+
+async function editService(slug) {
+  try {
+    const data = await api.getService(slug);
+    showServiceEditor(data && data.service ? data.service : null);
+  } catch (error) {
+    handleError(error, dom.servicesMessage);
+  }
+}
+
+function showServiceList() {
+  if (dom.serviceEditor) dom.serviceEditor.hidden = true;
+  if (dom.servicesTable) dom.servicesTable.hidden = false;
+  if (dom.servicesView) dom.servicesView.hidden = false;
+}
+
+function showServicesView() {
+  dom.setupView.hidden = true;
+  dom.loginView.hidden = true;
+  dom.dashboardView.hidden = true;
+  dom.editorView.hidden = true;
+  hideCertificateViews();
+  dom.servicesView.hidden = false;
+  dom.logoutButton.hidden = false;
+  showServiceList();
+  showServiceLoading();
+  loadServices();
+}
+
+function showServiceEditor(service) {
+  editingServiceSlug = service ? service.slug : null;
+  serviceNewImagePublicId = '';
+  serviceSections = service ? normalizeServiceRecord(service).sections : [];
+  setServicePreviewMode('desktop');
+
+  setMessage(dom.serviceEditorMessage, '');
+  setMessage(dom.servicesMessage, '');
+  setServiceImageStatus('');
+
+  setServiceField('title', service ? service.title : '');
+  setServiceField('slug', service ? service.slug : '');
+  setServiceField('category', service ? service.category : '');
+  setServiceField(
+    'shortDescription',
+    service ? service.shortDescription || service.description : ''
+  );
+  setServiceField('description', service ? service.description : '');
+  setServiceField('imageSrc', service && service.image ? service.image.src : '');
+  setServiceField('imageAlt', service && service.image ? service.image.alt : '');
+  setServiceField(
+    'imagePublicId',
+    service && service.image ? service.image.publicId || '' : ''
+  );
+  setServiceField('metaTitle', service && service.seo ? service.seo.metaTitle : '');
+  setServiceField(
+    'metaDescription',
+    service && service.seo ? service.seo.metaDescription : ''
+  );
+  setServiceField('ogImage', service && service.seo ? service.seo.ogImage : '');
+  setServiceField('status', service ? service.status : 'draft');
+  setServiceField(
+    'order',
+    service && Number.isFinite(Number(service.order)) ? String(service.order) : ''
+  );
+
+  renderList(dom.serviceDeliverablesEditor, service ? service.deliverables : []);
+  renderList(dom.serviceTechnologiesEditor, service ? service.technologies : []);
+  renderServiceSectionsEditor();
+  renderServiceListings(service ? service.listings : []);
+  updateServicePreview();
+
+  if (dom.serviceEditorTitle) {
+    dom.serviceEditorTitle.textContent = service ? `Edit “${service.title}”` : 'New service';
+  }
+
+  dom.setupView.hidden = true;
+  dom.loginView.hidden = true;
+  dom.dashboardView.hidden = true;
+  dom.editorView.hidden = true;
+  hideCertificateViews();
+  if (dom.servicesTable) dom.servicesTable.hidden = true;
+  if (dom.servicesView) dom.servicesView.hidden = true;
+  if (dom.serviceEditor) dom.serviceEditor.hidden = false;
+  dom.logoutButton.hidden = false;
+
+  if (dom.serviceFields.title) dom.serviceFields.title.focus();
+}
+
+async function saveService(event) {
+  if (event) event.preventDefault();
+  serviceMessage('');
+
+  const payload = collectServicePayload();
+  const validationError = validateServicePayload(payload);
+  if (validationError) {
+    serviceMessage(validationError, 'error');
+    if (dom.serviceFields.title && !payload.title) {
+      dom.serviceFields.title.classList.add('field-error');
+      dom.serviceFields.title.focus();
+    }
+    return;
+  }
+  if (dom.serviceFields.title) dom.serviceFields.title.classList.remove('field-error');
+
+  if (serviceUploading) {
+    serviceMessage('Please wait for the cover upload to finish.', 'error');
+    return;
+  }
+
+  serviceSaving = true;
+  if (dom.serviceSaveButton) dom.serviceSaveButton.disabled = true;
+
+  try {
+    const result = editingServiceSlug
+      ? await api.updateService(editingServiceSlug, payload)
+      : await api.createService(payload);
+
+    const failed =
+      result && result.media && Array.isArray(result.media.failed)
+        ? result.media.failed
+        : [];
+
+    if (failed.length) {
+      setMessage(
+        dom.servicesMessage,
+        `Service saved, but ${failed.length} storage asset(s) could not be removed.`,
+        'error'
+      );
+    } else {
+      setMessage(
+        dom.servicesMessage,
+        editingServiceSlug ? 'Service updated' : 'Service created',
+        'ok'
+      );
+    }
+
+    editingServiceSlug = null;
+    serviceNewImagePublicId = '';
+    if (dom.serviceEditor) dom.serviceEditor.hidden = true;
+    showServiceList();
+    await loadServices();
+  } catch (error) {
+    if (error && error.status === 401) {
+      handleError(error, dom.serviceEditorMessage);
+    } else {
+      serviceMessage(error && error.message ? error.message : 'Save failed', 'error');
+    }
+  } finally {
+    serviceSaving = false;
+    if (dom.serviceSaveButton) dom.serviceSaveButton.disabled = false;
+  }
+}
+
+async function setServiceStatus(service, status) {
+  await runServiceAction(
+    () => (
+      status === 'published'
+        ? api.publishService(service.slug)
+        : api.unpublishService(service.slug)
+    ),
+    status === 'published' ? 'Service published' : 'Service unpublished'
+  );
+}
+
+async function deleteService(service) {
+  if (
+    !window.confirm(
+      `Delete “${service.title || service.slug}”? This cannot be undone.`
+    )
+  ) {
+    return;
+  }
+
+  await runServiceAction(
+    () => api.deleteService(service.slug),
+    'Service deleted'
+  );
+}
+
+async function moveServiceOrder(slug, direction) {
+  const ordered = sortServiceRecords(serviceRecords);
+  const index = ordered.findIndex((service) => service.slug === slug);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= ordered.length) return;
+
+  const items = ordered.map((service, position) => ({
+    slug: service.slug,
+    order: position,
+  }));
+  const currentOrder = items[index].order;
+  items[index].order = items[target].order;
+  items[target].order = currentOrder;
+
+  try {
+    const data = await api.reorderServices(items);
+    serviceRecords = Array.isArray(data && data.services) ? data.services : serviceRecords;
+    setMessage(dom.servicesMessage, 'Service order updated', 'ok');
+    renderServicesTable();
+  } catch (error) {
+    handleError(error, dom.servicesMessage);
+  }
+}
+
+function cancelServiceEdit() {
+  if (serviceUploading) {
+    serviceMessage('Please wait for the cover upload to finish.', 'error');
+    return;
+  }
+  if (serviceNewImagePublicId) {
+    api.deleteImage(serviceNewImagePublicId).catch(() => {});
+    serviceNewImagePublicId = '';
+  }
+  editingServiceSlug = null;
+  if (dom.serviceEditor) dom.serviceEditor.hidden = true;
+  showServiceList();
+  setMessage(dom.servicesMessage, '');
+}
+
+// ---------------------------------------------------------------------------
 // Event wiring
 // ---------------------------------------------------------------------------
 
@@ -1964,6 +3062,110 @@ function wireEvents() {
       });
     }
   });
+
+  // Services have their own editors and never share project/certificate state.
+  if (dom.dashboardServicesButton) {
+    dom.dashboardServicesButton.addEventListener('click', showServicesView);
+  }
+  if (dom.newServiceButton) {
+    dom.newServiceButton.addEventListener('click', () => showServiceEditor(null));
+  }
+  if (dom.serviceNewButton) {
+    dom.serviceNewButton.addEventListener('click', () => showServiceEditor(null));
+  }
+  if (dom.servicesDashboardBackButton) {
+    dom.servicesDashboardBackButton.addEventListener('click', showDashboard);
+  }
+  if (dom.refreshServicesButton) {
+    dom.refreshServicesButton.addEventListener('click', () => {
+      showServiceLoading();
+      loadServices();
+    });
+  }
+  if (dom.addServiceDeliverableButton) {
+    dom.addServiceDeliverableButton.addEventListener('click', () => {
+      addListRow(dom.serviceDeliverablesEditor, '');
+    });
+  }
+  if (dom.addServiceTechnologyButton) {
+    dom.addServiceTechnologyButton.addEventListener('click', () => {
+      addListRow(dom.serviceTechnologiesEditor, '');
+    });
+  }
+  if (dom.addServiceSectionButton) {
+    dom.addServiceSectionButton.addEventListener('click', openServiceSectionTypeDialog);
+  }
+  if (dom.createServiceSectionButton) {
+    dom.createServiceSectionButton.addEventListener('click', createSelectedServiceSection);
+  }
+  if (dom.cancelServiceSectionTypeButton) {
+    dom.cancelServiceSectionTypeButton.addEventListener('click', closeServiceSectionTypeDialog);
+  }
+  if (dom.serviceSectionsEditor) {
+    dom.serviceSectionsEditor.addEventListener('input', handleServiceSectionInput);
+    dom.serviceSectionsEditor.addEventListener('change', (event) => {
+      const target = event.target;
+      if (target && target.dataset && target.dataset.sectionImageUpload === 'true') {
+        const files = Array.from(target.files || []);
+        target.value = '';
+        if (files[0]) uploadServiceSectionImage(target.dataset.sectionId, files[0]);
+        return;
+      }
+      handleServiceSectionInput(event);
+    });
+  }
+  if (dom.servicePreviewDesktop) {
+    dom.servicePreviewDesktop.addEventListener('click', () => setServicePreviewMode('desktop'));
+  }
+  if (dom.servicePreviewMobile) {
+    dom.servicePreviewMobile.addEventListener('click', () => setServicePreviewMode('mobile'));
+  }
+  if (dom.serviceForm) {
+    dom.serviceForm.addEventListener('input', updateServicePreview);
+    dom.serviceForm.addEventListener('change', updateServicePreview);
+  }
+  if (dom.addServiceListingButton) {
+    dom.addServiceListingButton.addEventListener('click', () => {
+      if (!dom.serviceListingsEditor) return;
+      dom.serviceListingsEditor.appendChild(makeListingRow({}));
+      ensureServicePreferredListing();
+    });
+  }
+  if (dom.serviceUploadImageButton) {
+    dom.serviceUploadImageButton.addEventListener('click', () => {
+      if (dom.serviceImageUploadInput) dom.serviceImageUploadInput.click();
+    });
+  }
+  if (dom.serviceImageUploadInput) {
+    dom.serviceImageUploadInput.addEventListener('change', async () => {
+      const files = Array.from(dom.serviceImageUploadInput.files || []);
+      dom.serviceImageUploadInput.value = '';
+      if (files[0]) await uploadServiceImage(files[0]);
+    });
+  }
+  if (dom.serviceRemoveImageButton) {
+    dom.serviceRemoveImageButton.addEventListener('click', removeServiceImage);
+  }
+  if (dom.serviceFields && dom.serviceFields.imageSrc) {
+    dom.serviceFields.imageSrc.addEventListener('input', () => {
+      const previous = serviceField('imagePublicId');
+      if (previous && previous !== serviceNewImagePublicId) {
+        setServiceField('imagePublicId', '');
+      }
+    });
+  }
+  if (dom.serviceForm) {
+    dom.serviceForm.addEventListener('submit', saveService);
+  }
+  if (dom.serviceCancelButton) {
+    dom.serviceCancelButton.addEventListener('click', cancelServiceEdit);
+  }
+  Object.values(dom.serviceFields || {}).forEach((field) => {
+    if (!field) return;
+    const clearError = () => field.classList.remove('field-error');
+    field.addEventListener('input', clearError);
+    field.addEventListener('change', clearError);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -2021,6 +3223,7 @@ function init() {
 
   api.setBase(base);
 
+  populateServiceSectionTypeOptions();
   wireEvents();
   resolveView();
 }
