@@ -635,7 +635,12 @@
       .image-status.ok { color: var(--admin-success); }
       .listing-row {
         display: grid;
-        grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1.4fr) 92px 84px;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+          "platform preferred"
+          "label label"
+          "url url"
+          "order actions";
         gap: var(--space-2);
         align-items: center;
         margin-bottom: var(--space-2);
@@ -651,8 +656,45 @@
         margin: 0;
         font-size: 12px;
       }
-      .listing-row input, .listing-row select { min-width: 0; }
-      .listing-row .listing-actions { display: flex; gap: var(--space-1); }
+      .listing-row input, .listing-row select { width: 100%; min-width: 0; }
+      .listing-row .listing-platform { grid-area: platform; }
+      .listing-row .listing-label { grid-area: label; }
+      .listing-row .listing-url { grid-area: url; }
+      .listing-row .listing-preferred-field {
+        grid-area: preferred;
+        justify-self: end;
+        white-space: nowrap;
+      }
+      .listing-row .listing-order {
+        grid-area: order;
+        justify-self: start;
+        width: 72px;
+      }
+      .listing-row .listing-actions {
+        grid-area: actions;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: var(--space-1);
+        min-width: 0;
+      }
+      .listing-preferred { accent-color: var(--admin-accent); }
+      .listing-row:has(.listing-preferred:checked) {
+        border-color: var(--admin-accent);
+        background:
+          linear-gradient(90deg, rgba(245, 185, 66, 0.1), transparent 55%),
+          var(--admin-surface-2);
+      }
+      @media (min-width: 768px) and (max-width: 1099px) {
+        .listing-row {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
+          grid-template-areas:
+            "platform label preferred order"
+            "url url actions actions";
+        }
+        .listing-row .listing-order { width: 64px; }
+        .listing-row .listing-actions { justify-self: stretch; justify-content: flex-start; }
+      }
 
       /* Services content builder and live preview */
       .service-sections-editor { display: flex; flex-direction: column; gap: var(--space-3); }
@@ -744,6 +786,106 @@
       .service-section-type-dialog label { display: flex; flex-direction: column; gap: var(--space-1); font-size: 13px; }
       .service-section-type-dialog select { width: 100%; }
 
+      /* Services editor workspace */
+      #service-editor.service-editor .page-header { margin-bottom: var(--space-5); }
+      .service-workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-5);
+        align-items: start;
+      }
+      .service-workspace__main,
+      .service-workspace__config,
+      .service-workspace__preview {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-4);
+        min-width: 0;
+      }
+      #service-editor.service-editor .editor-section { min-width: 0; margin: 0; padding: var(--space-5); }
+      #service-editor.service-editor .editor-section legend { font-size: 15px; letter-spacing: 0.01em; }
+      #service-editor.service-editor .grid { gap: var(--space-3); }
+      #service-editor.service-editor .form-actions { justify-content: flex-end; }
+      #service-editor.service-editor .form-actions button { min-width: 132px; }
+      .service-cover-preview {
+        width: 100%;
+        height: 132px;
+        overflow: hidden;
+        margin-bottom: var(--space-3);
+        border: 1px solid var(--border-hairline);
+        border-radius: var(--radius-control);
+        background: var(--admin-inset);
+      }
+      .service-cover-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
+      .service-workspace__preview .service-preview-panel { margin-top: 0; }
+      .service-workspace__preview .service-preview-frame { max-height: 60vh; }
+      .service-section-card__meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+        min-width: 0;
+      }
+      .service-section-card__order {
+        color: var(--admin-subtle);
+        font-family: var(--font-mono);
+        font-size: 12px;
+      }
+      #service-editor .service-section-card__type {
+        padding: 2px var(--space-2);
+        border: 1px solid var(--border-field);
+        border-radius: var(--radius-pill);
+        background: var(--admin-inset);
+        color: var(--admin-muted);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+      }
+      .service-section-card__heading {
+        min-width: 0;
+        overflow: hidden;
+        color: var(--admin-text);
+        font-size: 14px;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #service-editor .service-section-card.is-disabled {
+        opacity: 1;
+        border-style: dashed;
+        background: var(--admin-inset);
+      }
+      #service-editor .service-section-card.is-disabled .service-section-card__type { color: var(--admin-subtle); }
+      #service-editor .service-section-card.is-disabled .service-section-card__heading::after {
+        content: " · Disabled";
+        color: var(--admin-subtle);
+        font-weight: 400;
+      }
+      #service-editor .service-section-card__actions button {
+        min-height: 30px;
+        padding: 5px 9px;
+        font-size: 12px;
+      }
+      @media (min-width: 1100px) and (max-width: 1599px) {
+        .service-workspace { grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.85fr); }
+        .service-workspace__preview { grid-column: 1 / -1; }
+      }
+      @media (min-width: 1600px) {
+        .service-workspace {
+          grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.8fr) minmax(380px, 0.95fr);
+        }
+        .service-workspace__preview {
+          position: sticky;
+          top: calc(var(--header-h) + var(--space-4));
+          max-height: calc(100vh - var(--header-h) - var(--space-8));
+          overflow: auto;
+        }
+        .service-workspace__preview .service-preview-frame {
+          max-height: calc(100vh - var(--header-h) - 240px);
+        }
+      }
+
       /* Projects and certificates: scoped presentation only */
       .sr-only {
         position: absolute;
@@ -825,8 +967,23 @@
         .grid { grid-template-columns: 1fr; }
         .image-row { grid-template-columns: 1fr; }
         .image-preview { width: 100%; height: 160px; }
-        .listing-row { grid-template-columns: 1fr; }
+        .listing-row {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas:
+            "platform"
+            "preferred"
+            "label"
+            "url"
+            "order"
+            "actions";
+        }
+        .listing-row .listing-preferred-field { justify-self: start; }
+        .listing-row .listing-order { width: 100%; }
+        .listing-row .listing-actions { justify-self: stretch; justify-content: flex-start; }
+        .listing-row .listing-actions button { flex: 1 1 auto; }
         .service-section-card__fields .feature-editor-row { grid-template-columns: 1fr; }
+        #service-editor .service-section-card__header { align-items: flex-start; }
+        #service-editor .service-section-card__actions button { flex: 1 1 auto; }
       }
 
       @media (max-width: 480px) {
@@ -852,6 +1009,15 @@
       @media (forced-colors: active) {
         .admin-nav__item.is-active::before { background: Highlight; }
         .pill::before { background: CanvasText; }
+        .service-preview-toolbar__modes button[aria-pressed="true"] {
+          outline: 2px solid Highlight;
+          outline-offset: 2px;
+        }
+        .listing-row:has(.listing-preferred:checked) {
+          outline: 2px solid Highlight;
+          outline-offset: -1px;
+        }
+        #service-editor .service-section-card.is-disabled { border-style: dashed; }
       }
 
       [hidden] { display: none !important; }
@@ -1360,81 +1526,95 @@
         <p class="muted" id="services-empty" hidden>No services yet. Create your first service.</p>
       </section>
 
-      <section id="service-editor" class="view" hidden>
-        <h2 id="service-editor-title">New service</h2>
+      <section id="service-editor" class="view content-editor service-editor" hidden>
+        <header class="page-header">
+          <div>
+            <p class="page-header__eyebrow">Services</p>
+            <h2 class="page-header__title" id="service-editor-title">New service</h2>
+            <p class="page-header__description">Build the public service page. Fields marked * are required; the preview reflects unsaved changes and never saves.</p>
+          </div>
+        </header>
         <form id="service-form" novalidate>
-          <fieldset class="editor-section">
-            <legend>Showcase information</legend>
-            <div class="grid">
-              <div class="full">
-                <label for="service-field-title">Title *</label>
-                <input id="service-field-title" name="title" type="text" maxlength="200" required />
-              </div>
-              <div>
-                <label for="service-field-slug">Slug (optional)</label>
-                <input id="service-field-slug" name="slug" type="text" maxlength="100"
-                  placeholder="derived from the title" />
-              </div>
-              <div>
-                <label for="service-field-category">Category</label>
-                <input id="service-field-category" name="category" type="text" maxlength="100"
-                  placeholder="Web development" />
-              </div>
-              <div class="full">
-                <label for="service-field-shortDescription">Short description</label>
-                <textarea id="service-field-shortDescription" name="shortDescription" maxlength="500"></textarea>
-              </div>
-              <div class="full">
-                <label for="service-field-description">Description</label>
-                <textarea id="service-field-description" name="description" maxlength="10000"></textarea>
-              </div>
-            </div>
-          </fieldset>
-
-          <fieldset class="editor-section">
-            <legend>Deliverables and technologies</legend>
-            <div class="grid">
-              <div class="full">
-                <label>Deliverables</label>
-                <div class="list-editor" id="service-deliverables-editor"></div>
-                <div class="row-actions">
-                  <button type="button" id="add-service-deliverable-button" class="add-button">+ Add deliverable</button>
+          <div class="service-workspace">
+            <div class="service-workspace__main">
+              <fieldset class="editor-section">
+                <legend>Basic information</legend>
+                <p class="section-description">Controls how the service is identified in the CMS and on the public page.</p>
+                <div class="grid">
+                  <div class="full">
+                    <label for="service-field-title">Title <span class="required" aria-hidden="true">*</span><span class="sr-only"> (required)</span></label>
+                    <input id="service-field-title" name="title" type="text" maxlength="200" required />
+                  </div>
+                  <div>
+                    <label for="service-field-slug">Slug (optional)</label>
+                    <input id="service-field-slug" name="slug" type="text" maxlength="100"
+                      placeholder="derived from the title" />
+                  </div>
+                  <div>
+                    <label for="service-field-category">Category</label>
+                    <input id="service-field-category" name="category" type="text" maxlength="100"
+                      placeholder="Web development" />
+                  </div>
+                  <div class="full">
+                    <label for="service-field-shortDescription">Short description</label>
+                    <textarea id="service-field-shortDescription" name="shortDescription" maxlength="500"></textarea>
+                  </div>
+                  <div class="full">
+                    <label for="service-field-description">Description</label>
+                    <textarea id="service-field-description" name="description" maxlength="10000"></textarea>
+                  </div>
                 </div>
-              </div>
-              <div class="full">
-                <label>Technologies</label>
-                <div class="list-editor" id="service-technologies-editor"></div>
-                <div class="row-actions">
-                  <button type="button" id="add-service-technology-button" class="add-button">+ Add technology</button>
+              </fieldset>
+
+              <fieldset class="editor-section">
+                <legend>Deliverables and technologies</legend>
+                <p class="section-description">Quick structured lists. Use content sections below for detailed presentation and visibility control.</p>
+                <div class="grid">
+                  <div class="full">
+                    <label>Deliverables</label>
+                    <div class="list-editor" id="service-deliverables-editor"></div>
+                    <div class="row-actions">
+                      <button type="button" id="add-service-deliverable-button" class="add-button">+ Add deliverable</button>
+                    </div>
+                  </div>
+                  <div class="full">
+                    <label>Technologies</label>
+                    <div class="list-editor" id="service-technologies-editor"></div>
+                    <div class="row-actions">
+                      <button type="button" id="add-service-technology-button" class="add-button">+ Add technology</button>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              </fieldset>
+
+              <fieldset class="editor-section">
+                <legend>Content sections</legend>
+                <p class="section-description">Arrange the blocks that appear on the public service page. Disabled blocks keep their content but stay hidden.</p>
+                <div class="service-sections-editor" id="service-sections-editor"></div>
+                <div class="row-actions">
+                  <button type="button" id="add-service-section-button" class="add-button">+ Add section</button>
+                </div>
+
+                <dialog class="service-section-type-dialog" id="service-section-type-dialog" aria-labelledby="service-section-type-title" aria-describedby="service-section-type-hint">
+                  <h3 id="service-section-type-title">Add a section</h3>
+                  <p class="hint" id="service-section-type-hint">Choose one of eight blocks: rich text, bullet list, numbered list, feature grid, technology list, deliverables, callout, or image. Use arrow keys to inspect the list, then confirm.</p>
+                  <label for="service-section-type-select">Section type</label>
+                  <select id="service-section-type-select"></select>
+                  <div class="form-actions">
+                    <button type="button" id="create-service-section-button">Add selected section</button>
+                    <button type="button" id="cancel-service-section-type-button" class="secondary">Cancel</button>
+                  </div>
+                </dialog>
+              </fieldset>
             </div>
-          </fieldset>
 
-          <fieldset class="editor-section">
-            <legend>Content sections</legend>
-            <p class="hint">Arrange the sections that appear on the public service page. Disabled sections keep their content but are not shown.</p>
-            <div class="service-sections-editor" id="service-sections-editor"></div>
-            <div class="row-actions">
-              <button type="button" id="add-service-section-button" class="add-button">+ Add section</button>
-            </div>
-
-            <dialog class="service-section-type-dialog" id="service-section-type-dialog" aria-labelledby="service-section-type-title" aria-describedby="service-section-type-hint">
-              <h3 id="service-section-type-title">Add a section</h3>
-              <p class="hint" id="service-section-type-hint">Choose the type of section to add. All eight supported types are available.</p>
-              <label for="service-section-type-select">Section type</label>
-              <select id="service-section-type-select"></select>
-              <div class="form-actions">
-                <button type="button" id="create-service-section-button">Add selected section</button>
-                <button type="button" id="cancel-service-section-type-button" class="secondary">Cancel</button>
-              </div>
-            </dialog>
-          </fieldset>
-
-          <fieldset class="editor-section">
-            <legend>Optional cover image</legend>
-            <div class="grid">
-              <div class="full">
+            <div class="service-workspace__config">
+              <fieldset class="editor-section">
+                <legend>Cover image</legend>
+                <p class="section-description">Optional image shown in the public service hero. Paste an image URL or upload to the Services folder.</p>
+                <div class="service-cover-preview" id="service-cover-preview" hidden>
+                  <img id="service-cover-preview-image" alt="" />
+                </div>
                 <p class="hint" id="service-image-hint">Uploads are stored in the Services Cloudinary folder. You can also paste an image URL.</p>
                 <div class="images-toolbar">
                   <button type="button" id="service-upload-image-button">Upload cover image</button>
@@ -1442,83 +1622,89 @@
                   <input id="service-image-upload-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
                 </div>
                 <span class="image-status" id="service-image-status" role="status"></span>
-              </div>
-              <div class="full">
-                <label for="service-field-imageSrc">Image URL</label>
-                <input id="service-field-imageSrc" name="imageSrc" type="url" maxlength="2048" />
-              </div>
-              <div class="full">
-                <label for="service-field-imageAlt">Image alt text</label>
-                <input id="service-field-imageAlt" name="imageAlt" type="text" maxlength="300" />
-              </div>
-              <input id="service-field-imagePublicId" name="imagePublicId" type="hidden" />
-            </div>
-          </fieldset>
+                <div class="grid">
+                  <div class="full">
+                    <label for="service-field-imageSrc">Image URL</label>
+                    <input id="service-field-imageSrc" name="imageSrc" type="url" maxlength="2048" />
+                  </div>
+                  <div class="full">
+                    <label for="service-field-imageAlt">Image alt text</label>
+                    <input id="service-field-imageAlt" name="imageAlt" type="text" maxlength="300" />
+                  </div>
+                  <input id="service-field-imagePublicId" name="imagePublicId" type="hidden" />
+                </div>
+              </fieldset>
 
-          <fieldset class="editor-section">
-            <legend>Marketplace listings</legend>
-            <p class="hint">Add at least one listing before publishing. Select exactly one preferred listing for the main call to action.</p>
-            <div class="list-editor" id="service-listings-editor"></div>
-            <div class="row-actions">
-              <button type="button" id="add-service-listing-button" class="add-button">+ Add listing</button>
-            </div>
-          </fieldset>
+              <fieldset class="editor-section">
+                <legend>Marketplace listings</legend>
+                <p class="section-description">Add at least one listing before publishing. Select exactly one preferred listing for the main call to action.</p>
+                <div class="list-editor" id="service-listings-editor"></div>
+                <div class="row-actions">
+                  <button type="button" id="add-service-listing-button" class="add-button">+ Add listing</button>
+                </div>
+              </fieldset>
 
-          <fieldset class="editor-section">
-            <legend>SEO metadata</legend>
-            <div class="grid">
-              <div class="full">
-                <label for="service-field-metaTitle">Meta title</label>
-                <input id="service-field-metaTitle" name="metaTitle" type="text" maxlength="200" />
-              </div>
-              <div class="full">
-                <label for="service-field-metaDescription">Meta description</label>
-                <textarea id="service-field-metaDescription" name="metaDescription" maxlength="500"></textarea>
-              </div>
-              <div class="full">
-                <label for="service-field-ogImage">Open Graph image URL</label>
-                <input id="service-field-ogImage" name="ogImage" type="url" maxlength="2048" />
+              <fieldset class="editor-section">
+                <legend>SEO metadata</legend>
+                <p class="section-description">Optional metadata for search results and social sharing.</p>
+                <div class="grid">
+                  <div class="full">
+                    <label for="service-field-metaTitle">Meta title</label>
+                    <input id="service-field-metaTitle" name="metaTitle" type="text" maxlength="200" />
+                  </div>
+                  <div class="full">
+                    <label for="service-field-metaDescription">Meta description</label>
+                    <textarea id="service-field-metaDescription" name="metaDescription" maxlength="500"></textarea>
+                  </div>
+                  <div class="full">
+                    <label for="service-field-ogImage">Open Graph image URL</label>
+                    <input id="service-field-ogImage" name="ogImage" type="url" maxlength="2048" />
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset class="editor-section">
+                <legend>Publishing settings</legend>
+                <p class="section-description">Choose visibility and sort position. Published services need a preferred marketplace listing.</p>
+                <div class="grid">
+                  <div>
+                    <label for="service-field-status">Status</label>
+                    <select id="service-field-status" name="status">
+                      <option value="draft">Draft</option>
+                      <option value="published">Published</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="service-field-order">Order</label>
+                    <input id="service-field-order" name="order" type="number" step="1" min="0" />
+                  </div>
+                </div>
+              </fieldset>
+
+              <div class="form-actions">
+                <button type="submit" id="service-save-button">Save service</button>
+                <button type="button" id="service-cancel-button" class="secondary">Cancel</button>
               </div>
             </div>
-          </fieldset>
 
-          <fieldset class="editor-section">
-            <legend>Publishing settings</legend>
-            <div class="grid">
-              <div>
-                <label for="service-field-status">Status</label>
-                <select id="service-field-status" name="status">
-                  <option value="draft">Draft</option>
-                  <option value="published">Published</option>
-                </select>
-              </div>
-              <div>
-                <label for="service-field-order">Order</label>
-                <input id="service-field-order" name="order" type="number" step="1" min="0" />
-              </div>
+            <div class="service-workspace__preview">
+              <section class="service-preview-panel" id="service-preview-panel" aria-label="Service live preview">
+                <div class="service-preview-toolbar">
+                  <strong>Live preview</strong>
+                  <div class="service-preview-toolbar__modes" role="group" aria-label="Preview width">
+                    <button type="button" id="service-preview-desktop" aria-pressed="true">Desktop</button>
+                    <button type="button" id="service-preview-mobile" aria-pressed="false">Mobile</button>
+                  </div>
+                </div>
+                <div class="service-preview-frame service-preview-frame--desktop" id="service-preview-frame">
+                  <div id="service-preview-content"></div>
+                </div>
+                <p class="service-preview-note">Preview uses unsaved editor content. It never saves or publishes the Service.</p>
+              </section>
             </div>
-          </fieldset>
-
-          <div class="form-actions">
-            <button type="submit" id="service-save-button">Save service</button>
-            <button type="button" id="service-cancel-button" class="secondary">Cancel</button>
           </div>
+          <p class="message error" id="service-editor-message" role="alert"></p>
         </form>
-
-        <section class="service-preview-panel" id="service-preview-panel" aria-label="Service live preview">
-          <div class="service-preview-toolbar">
-            <strong>Live preview</strong>
-            <div class="service-preview-toolbar__modes" role="group" aria-label="Preview width">
-              <button type="button" id="service-preview-desktop" aria-pressed="true">Desktop</button>
-              <button type="button" id="service-preview-mobile" aria-pressed="false">Mobile</button>
-            </div>
-          </div>
-          <div class="service-preview-frame service-preview-frame--desktop" id="service-preview-frame">
-            <div id="service-preview-content"></div>
-          </div>
-          <p class="service-preview-note">Preview uses unsaved editor content. It never saves or publishes the Service.</p>
-        </section>
-        <p class="message error" id="service-editor-message" role="alert"></p>
       </section>
 
         </main>

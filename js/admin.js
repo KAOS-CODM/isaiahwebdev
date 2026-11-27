@@ -164,6 +164,8 @@ const dom = {
   serviceImageUploadInput: el('service-image-upload-input'),
   serviceRemoveImageButton: el('service-remove-image-button'),
   serviceImageStatus: el('service-image-status'),
+  serviceCoverPreview: el('service-cover-preview'),
+  serviceCoverPreviewImage: el('service-cover-preview-image'),
   serviceFields: {
     title: el('service-field-title'),
     slug: el('service-field-slug'),
@@ -1914,6 +1916,7 @@ function makeListingRow(listing = {}) {
   url.setAttribute('aria-label', 'Listing URL');
 
   const preferredLabel = document.createElement('label');
+  preferredLabel.className = 'listing-preferred-field';
   const preferred = document.createElement('input');
   preferred.type = 'radio';
   preferred.className = 'listing-preferred';
@@ -1926,19 +1929,29 @@ function makeListingRow(listing = {}) {
   order.className = 'listing-order';
   order.min = '0';
   order.step = '1';
+  order.placeholder = 'Order';
   order.value = String(Number.isFinite(Number(listing.order)) ? listing.order : 0);
   order.setAttribute('aria-label', 'Listing order');
 
   const actions = document.createElement('div');
   actions.className = 'listing-actions';
-  actions.append(
-    makeButton('↑', 'secondary', () => moveListingRow(row, -1)),
-    makeButton('↓', 'secondary', () => moveListingRow(row, 1)),
-    makeButton('Remove', 'secondary', () => {
-      row.remove();
-      ensureServicePreferredListing();
-    })
-  );
+  const moveUp = makeButton('↑', 'secondary', () => {
+    moveListingRow(row, -1);
+    updateServicePreview();
+  });
+  moveUp.setAttribute('aria-label', 'Move listing up');
+  const moveDown = makeButton('↓', 'secondary', () => {
+    moveListingRow(row, 1);
+    updateServicePreview();
+  });
+  moveDown.setAttribute('aria-label', 'Move listing down');
+  const remove = makeButton('Remove', 'secondary', () => {
+    row.remove();
+    ensureServicePreferredListing();
+    updateServicePreview();
+  });
+  remove.setAttribute('aria-label', `Remove ${listing.label || 'listing'}`);
+  actions.append(moveUp, moveDown, remove);
 
   row.append(platform, label, url, preferredLabel, order, actions);
   return row;
@@ -2125,9 +2138,18 @@ function makeSectionCard(section, index) {
   const header = document.createElement('div');
   header.className = 'service-section-card__header';
 
-  const title = document.createElement('span');
-  title.className = 'service-section-card__type';
-  title.textContent = `${index + 1}. ${sectionLabel(section.type)}`;
+  const meta = document.createElement('div');
+  meta.className = 'service-section-card__meta';
+  const order = document.createElement('span');
+  order.className = 'service-section-card__order';
+  order.textContent = String(index + 1).padStart(2, '0');
+  const type = document.createElement('span');
+  type.className = 'service-section-card__type';
+  type.textContent = sectionLabel(section.type);
+  const heading = document.createElement('span');
+  heading.className = 'service-section-card__heading';
+  heading.textContent = String(section.heading || '').trim() || 'Untitled section';
+  meta.append(order, type, heading);
 
   const actions = document.createElement('div');
   actions.className = 'service-section-card__actions';
@@ -2139,14 +2161,18 @@ function makeSectionCard(section, index) {
   enabled.setAttribute('data-field', 'enabled');
   enabled.setAttribute('aria-label', `Show ${sectionLabel(section.type)} section`);
   enabledLabel.append(enabled, document.createTextNode(' Enabled'));
+  const moveUp = makeButton('↑', 'secondary', () => moveServiceSection(section.id, -1));
+  moveUp.setAttribute('aria-label', `Move ${sectionLabel(section.type)} section up`);
+  const moveDown = makeButton('↓', 'secondary', () => moveServiceSection(section.id, 1));
+  moveDown.setAttribute('aria-label', `Move ${sectionLabel(section.type)} section down`);
   actions.append(
     enabledLabel,
-    makeButton('↑', 'secondary', () => moveServiceSection(section.id, -1)),
-    makeButton('↓', 'secondary', () => moveServiceSection(section.id, 1)),
+    moveUp,
+    moveDown,
     makeButton('Duplicate', 'secondary', () => duplicateServiceSection(section.id)),
     makeButton('Delete', 'danger', () => deleteServiceSection(section.id))
   );
-  header.append(title, actions);
+  header.append(meta, actions);
   card.appendChild(header);
 
   const fields = document.createElement('div');
@@ -2317,6 +2343,12 @@ function handleServiceSectionInput(event) {
   if (card) {
     const current = serviceSections.find((item) => item.id === id);
     card.classList.toggle('is-disabled', Boolean(current && current.enabled === false));
+    if (target.dataset.field === 'heading') {
+      const heading = card.querySelector('.service-section-card__heading');
+      if (heading) {
+        heading.textContent = String(target.value || '').trim() || 'Untitled section';
+      }
+    }
   }
   updateServicePreview();
 }
@@ -2419,6 +2451,20 @@ function moveServiceSection(id, direction) {
   updateServicePreview();
 }
 
+function updateServiceCoverPreview() {
+  if (!dom.serviceCoverPreview || !dom.serviceCoverPreviewImage) return;
+  const src = serviceField('imageSrc');
+  if (src && isValidServiceUrl(src)) {
+    if (dom.serviceCoverPreviewImage.getAttribute('src') !== src) {
+      dom.serviceCoverPreviewImage.src = src;
+    }
+    dom.serviceCoverPreview.hidden = false;
+    return;
+  }
+  dom.serviceCoverPreviewImage.removeAttribute('src');
+  dom.serviceCoverPreview.hidden = true;
+}
+
 function updateServicePreview() {
   if (!dom.servicePreviewContent) return;
   if (!dom.servicePreviewPanel) return;
@@ -2429,6 +2475,7 @@ function updateServicePreview() {
     'id="service-preview-inner"'
   );
   dom.servicePreviewContent.innerHTML = markup;
+  updateServiceCoverPreview();
 }
 
 function setServicePreviewMode(mode) {
@@ -2484,6 +2531,7 @@ async function uploadServiceImage(file) {
     setServiceField('imagePublicId', image.publicId || '');
     serviceNewImagePublicId = image.publicId || '';
     setServiceImageStatus('Cover image uploaded.', 'ok');
+    updateServicePreview();
   } catch (error) {
     setServiceImageStatus(
       error && error.message ? error.message : 'Upload failed',
@@ -2509,6 +2557,7 @@ async function removeServiceImage() {
   }
   serviceNewImagePublicId = '';
   setServiceImageStatus('Cover image removed.', 'ok');
+  updateServicePreview();
 }
 
 function collectServicePayload() {
@@ -2747,11 +2796,15 @@ async function saveService(event) {
     serviceMessage(validationError, 'error');
     if (dom.serviceFields.title && !payload.title) {
       dom.serviceFields.title.classList.add('field-error');
+      dom.serviceFields.title.setAttribute('aria-invalid', 'true');
       dom.serviceFields.title.focus();
     }
     return;
   }
-  if (dom.serviceFields.title) dom.serviceFields.title.classList.remove('field-error');
+  if (dom.serviceFields.title) {
+    dom.serviceFields.title.classList.remove('field-error');
+    dom.serviceFields.title.removeAttribute('aria-invalid');
+  }
 
   if (serviceUploading) {
     serviceMessage('Please wait for the cover upload to finish.', 'error');
@@ -3212,6 +3265,14 @@ function wireEvents() {
       addListRow(dom.serviceTechnologiesEditor, '');
     });
   }
+  [dom.serviceDeliverablesEditor, dom.serviceTechnologiesEditor].forEach((container) => {
+    if (!container) return;
+    container.addEventListener('click', (event) => {
+      if (event.target && event.target.closest && event.target.closest('button')) {
+        updateServicePreview();
+      }
+    });
+  });
   if (dom.addServiceSectionButton) {
     dom.addServiceSectionButton.addEventListener('click', openServiceSectionTypeDialog);
   }
@@ -3249,6 +3310,7 @@ function wireEvents() {
       if (!dom.serviceListingsEditor) return;
       dom.serviceListingsEditor.appendChild(makeListingRow({}));
       ensureServicePreferredListing();
+      updateServicePreview();
     });
   }
   if (dom.serviceUploadImageButton) {
@@ -3282,7 +3344,10 @@ function wireEvents() {
   }
   Object.values(dom.serviceFields || {}).forEach((field) => {
     if (!field) return;
-    const clearError = () => field.classList.remove('field-error');
+    const clearError = () => {
+      field.classList.remove('field-error');
+      field.removeAttribute('aria-invalid');
+    };
     field.addEventListener('input', clearError);
     field.addEventListener('change', clearError);
   });
