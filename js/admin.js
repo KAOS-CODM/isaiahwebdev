@@ -56,9 +56,16 @@ const dom = {
 
   logoutButton: el('logout-button'),
 
+  adminNavItems: Array.from(document.querySelectorAll('.admin-nav__item')),
+  adminAccount: el('admin-account'),
+  adminAccountName: el('admin-account-name'),
+
   dashboardView: el('dashboard-view'),
+  dashboardHeading: el('dashboard-heading'),
+  dashboardEyebrow: el('dashboard-eyebrow'),
   newButton: el('new-project-button'),
   dashboardCertificateButton: el('new-certificate-button'),
+  dashboardServiceButton: el('new-service-button'),
   refreshButton: el('refresh-button'),
   statusMessage: el('status-message'),
   rows: el('project-rows'),
@@ -175,6 +182,7 @@ const dom = {
 
 let mediaConfig = null;
 let activeUploads = 0;
+let authenticatedUsername = '';
 
 let editingSlug = null;
 let editingCertificateSlug = null;
@@ -841,7 +849,51 @@ function hideServiceViews() {
   if (dom.serviceEditor) dom.serviceEditor.hidden = true;
 }
 
+function updateAccountArea() {
+  if (dom.adminAccountName) {
+    dom.adminAccountName.textContent = authenticatedUsername || 'Administrator';
+  }
+  if (dom.adminAccount) dom.adminAccount.hidden = false;
+}
+
+function setActiveNav(view) {
+  const isAuthenticated = Boolean(view) && view !== 'auth';
+  const navView = view === 'editor'
+    ? 'projects'
+    : view === 'certificate-editor'
+      ? 'certificates'
+      : view === 'service-editor'
+        ? 'services'
+        : view;
+
+  document.body.dataset.adminView = isAuthenticated ? 'app' : 'auth';
+
+  dom.adminNavItems.forEach((item) => {
+    const isActive = isAuthenticated && item.dataset.view === navView;
+
+    item.classList.toggle('is-active', isActive);
+
+    if (isActive) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  });
+
+  if (dom.dashboardHeading) {
+    dom.dashboardHeading.textContent = navView === 'projects' ? 'Projects' : 'Dashboard';
+  }
+  if (dom.dashboardEyebrow) {
+    dom.dashboardEyebrow.textContent = navView === 'projects' ? 'Content' : 'Workspace';
+  }
+
+  if (isAuthenticated) updateAccountArea();
+  else if (dom.adminAccount) dom.adminAccount.hidden = true;
+}
+
+function showProjects() {
+  showDashboard('projects');
+}
+
 function showSetup() {
+  setActiveNav('auth');
   dom.configError.hidden = true;
   dom.setupView.hidden = false;
   dom.loginView.hidden = true;
@@ -853,6 +905,7 @@ function showSetup() {
 }
 
 function showLogin() {
+  setActiveNav('auth');
   dom.setupView.hidden = true;
   dom.loginView.hidden = false;
   dom.dashboardView.hidden = true;
@@ -862,7 +915,8 @@ function showLogin() {
   dom.logoutButton.hidden = true;
 }
 
-function showDashboard() {
+function showDashboard(activeView = 'dashboard') {
+  setActiveNav(activeView);
   dom.setupView.hidden = true;
   dom.loginView.hidden = true;
   dom.dashboardView.hidden = false;
@@ -874,6 +928,7 @@ function showDashboard() {
 
 function showEditor(project) {
   editingSlug = project ? project.slug : null;
+  setActiveNav('projects');
 
   dom.editorTitle.textContent = project
     ? `Edit “${project.title}”`
@@ -952,6 +1007,7 @@ function showEditor(project) {
 }
 
 function showCertificatesView() {
+  setActiveNav('certificates');
   dom.setupView.hidden = true;
   dom.loginView.hidden = true;
   dom.dashboardView.hidden = true;
@@ -1235,12 +1291,14 @@ function buildCertificateImagePayload() {
 }
 
 function showCertificateList() {
+  setActiveNav('certificates');
   if (dom.certificateEditor) dom.certificateEditor.hidden = true;
   if (dom.certificatesTable) dom.certificatesTable.hidden = false;
   if (dom.certificatesView) dom.certificatesView.hidden = false;
 }
 
 function showCertificateEditor(cert = null) {
+  setActiveNav('certificates');
   editingCertificateSlug = cert ? cert.slug : null;
 
   if (dom.certificateEditorTitle) {
@@ -2568,12 +2626,14 @@ async function editService(slug) {
 }
 
 function showServiceList() {
+  setActiveNav('services');
   if (dom.serviceEditor) dom.serviceEditor.hidden = true;
   if (dom.servicesTable) dom.servicesTable.hidden = false;
   if (dom.servicesView) dom.servicesView.hidden = false;
 }
 
 function showServicesView() {
+  setActiveNav('services');
   dom.setupView.hidden = true;
   dom.loginView.hidden = true;
   dom.dashboardView.hidden = true;
@@ -2587,6 +2647,7 @@ function showServicesView() {
 }
 
 function showServiceEditor(service) {
+  setActiveNav('services');
   editingServiceSlug = service ? service.slug : null;
   serviceNewImagePublicId = '';
   serviceSections = service ? normalizeServiceRecord(service).sections : [];
@@ -2780,6 +2841,17 @@ function cancelServiceEdit() {
 // ---------------------------------------------------------------------------
 
 function wireEvents() {
+  dom.adminNavItems.forEach((item) => {
+    item.addEventListener('click', () => {
+      const view = item.dataset.view;
+
+      if (view === 'projects') showProjects();
+      else if (view === 'certificates') showCertificatesView();
+      else if (view === 'services') showServicesView();
+      else showDashboard();
+    });
+  });
+
   dom.setupForm.addEventListener('submit', async (event) => {
     event.preventDefault();
 
@@ -2800,10 +2872,12 @@ function wireEvents() {
     dom.setupButton.disabled = true;
 
     try {
-      await api.setup(
+      const result = await api.setup(
         value('setup-username').trim(),
         password
       );
+
+      authenticatedUsername = result && result.username ? result.username : '';
 
       clearFields([
         'setup-username',
@@ -2833,10 +2907,12 @@ function wireEvents() {
     dom.loginButton.disabled = true;
 
     try {
-      await api.login(
+      const result = await api.login(
         value('login-username').trim(),
         value('login-password')
       );
+
+      authenticatedUsername = result && result.username ? result.username : '';
 
       clearFields([
         'login-username',
@@ -2865,6 +2941,7 @@ function wireEvents() {
       // Best-effort logout. The signed-out view is still displayed.
     }
 
+    authenticatedUsername = '';
     showLogin();
     setMessage(dom.loginMessage, 'Signed out.', 'ok');
   });
@@ -2876,6 +2953,12 @@ function wireEvents() {
   dom.dashboardCertificateButton.addEventListener('click', () => {
     showCertificatesView();
   });
+
+  if (dom.dashboardServiceButton) {
+    dom.dashboardServiceButton.addEventListener('click', () => {
+      showServiceEditor(null);
+    });
+  }
 
   dom.newCertificateButton.addEventListener('click', () => {
     showCertificateEditor(null);
