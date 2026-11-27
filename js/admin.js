@@ -63,6 +63,7 @@ const dom = {
   dashboardView: el('dashboard-view'),
   dashboardHeading: el('dashboard-heading'),
   dashboardEyebrow: el('dashboard-eyebrow'),
+  dashboardDescription: el('dashboard-description'),
   newButton: el('new-project-button'),
   dashboardCertificateButton: el('new-certificate-button'),
   dashboardServiceButton: el('new-service-button'),
@@ -236,7 +237,10 @@ function clearFields(ids) {
 
 function clearFieldError(id) {
   const node = el(id);
-  if (node) node.classList.remove('field-error');
+  if (!node) return;
+
+  node.classList.remove('field-error');
+  node.removeAttribute('aria-invalid');
 }
 
 function actionButton(label, handler, extraClass) {
@@ -248,6 +252,28 @@ function actionButton(label, handler, extraClass) {
 
   button.addEventListener('click', handler);
   return button;
+}
+
+function appendTableState(tbody, title, detail = '') {
+  if (!tbody) return;
+
+  const row = document.createElement('tr');
+  const cell = document.createElement('td');
+  const heading = document.createElement('strong');
+
+  cell.colSpan = 5;
+  cell.className = 'table-state';
+  heading.textContent = title;
+  cell.appendChild(heading);
+
+  if (detail) {
+    const text = document.createElement('span');
+    text.textContent = detail;
+    cell.appendChild(text);
+  }
+
+  row.appendChild(cell);
+  tbody.replaceChildren(row);
 }
 
 function handleError(error, messageTarget = dom.statusMessage) {
@@ -883,6 +909,12 @@ function setActiveNav(view) {
   if (dom.dashboardEyebrow) {
     dom.dashboardEyebrow.textContent = navView === 'projects' ? 'Content' : 'Workspace';
   }
+  if (dom.dashboardDescription) {
+    dom.dashboardDescription.textContent =
+      navView === 'projects'
+        ? 'Manage portfolio projects, publication status, and display order.'
+        : 'Create and manage the content that appears on the public portfolio.';
+  }
 
   if (isAuthenticated) updateAccountArea();
   else if (dom.adminAccount) dom.adminAccount.hidden = true;
@@ -1125,6 +1157,10 @@ function renderProjects(projects) {
   }
 }
 
+function showProjectsState(title, detail = '') {
+  appendTableState(dom.rows, title, detail);
+}
+
 async function loadProjects() {
   try {
     const data = await api.listProjects();
@@ -1137,6 +1173,10 @@ async function loadProjects() {
 
     setMessage(dom.statusMessage, '');
   } catch (error) {
+    showProjectsState(
+      'Projects could not be loaded',
+      error && error.message ? error.message : 'Try refreshing the list.'
+    );
     handleError(error);
   }
 }
@@ -1244,6 +1284,7 @@ function clearCertificateFieldErrors() {
   Object.values(dom.certificateFields).forEach((field) => {
     if (field && typeof field.classList !== 'undefined') {
       field.classList.remove('field-error');
+      field.removeAttribute('aria-invalid');
     }
   });
 }
@@ -1253,6 +1294,7 @@ function markCertificateFieldError(name) {
 
   if (field) {
     field.classList.add('field-error');
+    field.setAttribute('aria-invalid', 'true');
     field.focus();
   }
 }
@@ -1491,15 +1533,11 @@ function renderCertificatesTable(certificates) {
   certificateRecords = sortCertificateRecords(list);
 
   if (certificateRecords.length === 0) {
-    const row = document.createElement('tr');
-    const cell = document.createElement('td');
-
-    cell.colSpan = 5;
-    cell.className = 'muted';
-    cell.textContent = 'No certificates yet. Create your first certificate.';
-
-    row.appendChild(cell);
-    dom.certificatesTbody.appendChild(row);
+    appendTableState(
+      dom.certificatesTbody,
+      'No certificates yet',
+      'Create your first certificate.'
+    );
     return;
   }
 
@@ -1511,19 +1549,7 @@ function renderCertificatesTable(certificates) {
 }
 
 function showCertificatesLoading() {
-  if (!dom.certificatesTbody) return;
-
-  dom.certificatesTbody.textContent = '';
-
-  const row = document.createElement('tr');
-  const cell = document.createElement('td');
-
-  cell.colSpan = 5;
-  cell.className = 'muted';
-  cell.textContent = 'Loading certificates…';
-
-  row.appendChild(cell);
-  dom.certificatesTbody.appendChild(row);
+  appendTableState(dom.certificatesTbody, 'Loading certificates…');
 }
 
 async function loadCertificates({ successMessage = '' } = {}) {
@@ -1540,6 +1566,11 @@ async function loadCertificates({ successMessage = '' } = {}) {
 
     setMessage(dom.certificatesMessage, successMessage, successMessage ? 'ok' : '');
   } catch (error) {
+    appendTableState(
+      dom.certificatesTbody,
+      'Certificates could not be loaded',
+      error && error.message ? error.message : 'Try refreshing the list.'
+    );
     handleError(error, dom.certificatesMessage);
   }
 }
@@ -2886,6 +2917,7 @@ function wireEvents() {
       ]);
 
       showDashboard();
+      showProjectsState('Loading projects…');
       await loadProjects();
     } catch (error) {
       setMessage(
@@ -2920,6 +2952,7 @@ function wireEvents() {
       ]);
 
       showDashboard();
+      showProjectsState('Loading projects…');
       await loadProjects();
     } catch (error) {
       setMessage(
@@ -2968,7 +3001,10 @@ function wireEvents() {
     showDashboard();
   });
 
-  dom.refreshButton.addEventListener('click', loadProjects);
+  dom.refreshButton.addEventListener('click', () => {
+    showProjectsState('Loading projects…');
+    loadProjects();
+  });
 
   dom.refreshCertificatesButton.addEventListener('click', () => {
     showCertificatesLoading();
@@ -3052,6 +3088,7 @@ function wireEvents() {
 
       if (titleField) {
         titleField.classList.add('field-error');
+        titleField.setAttribute('aria-invalid', 'true');
         titleField.focus();
       }
 
@@ -3268,6 +3305,7 @@ async function resolveView() {
       await api.session();
 
       showDashboard();
+      showProjectsState('Loading projects…');
       await loadProjects();
 
       return;

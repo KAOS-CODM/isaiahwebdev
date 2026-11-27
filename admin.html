@@ -744,6 +744,45 @@
       .service-section-type-dialog label { display: flex; flex-direction: column; gap: var(--space-1); font-size: 13px; }
       .service-section-type-dialog select { width: 100%; }
 
+      /* Projects and certificates: scoped presentation only */
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+      .required { color: var(--admin-accent); font-weight: 700; }
+      .content-editor .page-header { margin-bottom: var(--space-5); }
+      .content-editor .editor-section { padding: var(--space-6); }
+      .content-editor .editor-section legend { font-size: 15px; letter-spacing: 0.01em; }
+      .section-description {
+        margin: 0 0 var(--space-5);
+        color: var(--admin-muted);
+        font-size: 13px;
+      }
+      .content-editor .grid { gap: var(--space-4); }
+      .content-editor .form-actions { justify-content: flex-end; }
+      .content-editor .form-actions button { min-width: 132px; }
+      .content-editor .field-error { box-shadow: 0 0 0 3px rgba(252, 165, 165, 0.1); }
+      .table-state {
+        padding: var(--space-7) var(--space-4) !important;
+        color: var(--admin-muted);
+        text-align: center;
+      }
+      .table-state strong {
+        display: block;
+        margin-bottom: var(--space-2);
+        color: var(--admin-text);
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .table-state span { display: block; font-size: 13px; }
+
       @keyframes admin-spin { to { transform: rotate(360deg); } }
 
       /* Responsive */
@@ -777,6 +816,9 @@
         .page-header { align-items: flex-start; flex-direction: column; }
         .page-actions { width: 100%; }
         .page-actions button { flex: 1 1 auto; }
+        .content-editor .editor-section { padding: var(--space-4); }
+        .section-description { margin-bottom: var(--space-4); }
+        .content-editor .form-actions button { min-width: 0; flex: 1 1 100%; }
         .panel { padding: var(--space-4); }
         .panel__header { padding: var(--space-3) var(--space-4); }
         .panel__body { padding: var(--space-4); }
@@ -949,7 +991,7 @@
           <div>
             <p class="page-header__eyebrow" id="dashboard-eyebrow">Workspace</p>
             <h2 class="page-header__title" id="dashboard-heading">Dashboard</h2>
-            <p class="page-header__description">Create and manage the content that appears on the public portfolio.</p>
+            <p class="page-header__description" id="dashboard-description">Create and manage the content that appears on the public portfolio.</p>
           </div>
           <div class="page-actions">
             <button type="button" id="new-project-button">New project</button>
@@ -965,7 +1007,7 @@
         <section class="panel panel--plain" aria-labelledby="projects-panel-title">
           <div class="panel__header">
             <h3 class="panel__title" id="projects-panel-title">Projects</h3>
-            <span class="panel__meta">portfolio content</span>
+            <span class="panel__meta">portfolio projects</span>
           </div>
           <div class="table-wrap">
             <table>
@@ -982,19 +1024,31 @@
             </table>
           </div>
           <div class="panel__body">
-            <p class="muted" id="empty-message" hidden>No projects yet. Create your first project.</p>
+            <div class="empty-state" id="empty-message" hidden>
+              <p class="empty-state__title">No projects yet</p>
+              <p class="empty-state__text">Create your first project to publish it on the portfolio.</p>
+            </div>
           </div>
         </section>
       </section>
 
-      <section id="editor-view" class="view" hidden>
-        <h2 id="editor-title">New project</h2>
+      <section id="editor-view" class="view content-editor" hidden>
+        <header class="page-header">
+          <div>
+            <p class="page-header__eyebrow">Projects</p>
+            <h2 class="page-header__title" id="editor-title">New project</h2>
+            <p class="page-header__description">Fields marked * are required. Changes are saved only when you choose Save.</p>
+          </div>
+        </header>
         <form id="project-form" novalidate>
           <fieldset class="editor-section">
             <legend>Basic information</legend>
+            <p class="section-description">Controls how the project is identified in the CMS and on public pages.</p>
             <div class="grid">
               <div class="full">
-                <label for="field-title">Title *</label>
+                <label for="field-title">
+                  Title <span class="required" aria-hidden="true">*</span><span class="sr-only"> (required)</span>
+                </label>
                 <input id="field-title" name="title" type="text" maxlength="200" required />
                 <p class="hint">Required. Used for the page title and, when no slug is given, the URL.</p>
               </div>
@@ -1016,6 +1070,7 @@
 
           <fieldset class="editor-section">
             <legend>Project details</legend>
+            <p class="section-description">Explain the context and outcome shown on the project detail page.</p>
             <div class="grid">
               <div class="full">
                 <label for="field-problemStatement">Problem statement</label>
@@ -1040,6 +1095,7 @@
 
           <fieldset class="editor-section">
             <legend>Technical information</legend>
+            <p class="section-description">Record the stack and lifecycle state. Publication status is managed separately.</p>
             <div class="grid">
               <div class="full">
                 <label>Technologies</label>
@@ -1068,6 +1124,7 @@
 
           <fieldset class="editor-section">
             <legend>Project links</legend>
+            <p class="section-description">Add only live destinations that already exist.</p>
             <div class="grid">
               <div>
                 <label for="field-liveUrl">Live project URL</label>
@@ -1082,6 +1139,7 @@
 
           <fieldset class="editor-section">
             <legend>Project images</legend>
+            <p class="section-description">Ordered media appears in the public project gallery.</p>
             <p class="hint" id="images-hint">
               Upload one or more images (JPEG, PNG, WebP or GIF). Give each image descriptive alt
               text and use the move buttons to reorder. Uploads require Cloudinary to be configured
@@ -1101,6 +1159,7 @@
 
           <fieldset class="editor-section">
             <legend>Publishing settings</legend>
+            <p class="section-description">Control visibility, display order, and featured placement.</p>
             <div class="grid">
               <div>
                 <label for="field-status">Publication status</label>
@@ -1129,37 +1188,60 @@
       </section>
     <!-- Certificate management view -->
       <section id="certificates-view" class="view" hidden>
-        <h2>Certificate Management</h2>
-        <div class="toolbar">
-          <button type="button" id="certificate-new-button">New certificate</button>
-          <button type="button" id="refresh-certificates-button" class="secondary">Refresh certificates</button>
-          <button type="button" id="certificate-dashboard-button" class="secondary">Back to projects</button>
-        </div>
+        <header class="page-header">
+          <div>
+            <p class="page-header__eyebrow">Content</p>
+            <h2 class="page-header__title">Certificates</h2>
+            <p class="page-header__description">Manage credentials, verification links, publication status, and display order.</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" id="certificate-new-button">New certificate</button>
+            <button type="button" id="refresh-certificates-button" class="secondary">Refresh certificates</button>
+            <button type="button" id="certificate-dashboard-button" class="secondary">Back to projects</button>
+          </div>
+        </header>
+
         <p class="message" id="certificates-message" role="status"></p>
-        <div class="table-wrap">
-          <table id="certificates-table">
-            <thead>
-              <tr>
-                <th scope="col">Title</th>
-                <th scope="col">Issuer</th>
-                <th scope="col">Status</th>
-                <th scope="col">Order</th>
-                <th scope="col"><span class="muted">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody id="certificates-tbody"></tbody>
-          </table>
-        </div>
+
+        <section class="panel panel--plain" aria-labelledby="certificates-panel-title">
+          <div class="panel__header">
+            <h3 class="panel__title" id="certificates-panel-title">Certificate records</h3>
+            <span class="panel__meta">credentials and evidence</span>
+          </div>
+          <div class="table-wrap">
+            <table id="certificates-table">
+              <thead>
+                <tr>
+                  <th scope="col">Title</th>
+                  <th scope="col">Issuer</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Order</th>
+                  <th scope="col"><span class="muted">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody id="certificates-tbody"></tbody>
+            </table>
+          </div>
+        </section>
       </section>
 
-      <section id="certificate-editor" class="view" hidden>
-        <h2 id="certificate-editor-title">New certificate</h2>
+      <section id="certificate-editor" class="view content-editor" hidden>
+        <header class="page-header">
+          <div>
+            <p class="page-header__eyebrow">Certificates</p>
+            <h2 class="page-header__title" id="certificate-editor-title">New certificate</h2>
+            <p class="page-header__description">Fields marked * are required. An image URL or verification URL is needed to save.</p>
+          </div>
+        </header>
         <form id="certificate-form" novalidate>
           <fieldset class="editor-section">
             <legend>Basic information</legend>
+            <p class="section-description">Identity, dates, and credential details shown with the certificate.</p>
             <div class="grid">
               <div class="full">
-                <label for="certificate-field-title">Title *</label>
+                <label for="certificate-field-title">
+                  Title <span class="required" aria-hidden="true">*</span><span class="sr-only"> (required)</span>
+                </label>
                 <input id="certificate-field-title" name="title" type="text" maxlength="200" required />
               </div>
               <div>
@@ -1168,7 +1250,9 @@
                   placeholder="derived from the title" />
               </div>
               <div>
-                <label for="certificate-field-issuer">Issuer *</label>
+                <label for="certificate-field-issuer">
+                  Issuer <span class="required" aria-hidden="true">*</span><span class="sr-only"> (required)</span>
+                </label>
                 <input id="certificate-field-issuer" name="issuer" type="text" maxlength="200" required />
               </div>
               <div class="full">
@@ -1202,6 +1286,7 @@
 
           <fieldset class="editor-section">
             <legend>Certificate evidence</legend>
+            <p class="section-description">Provide at least one link to the credential or its verification page.</p>
             <div class="grid">
               <div class="full">
                 <label for="certificate-field-imageSrc">Image URL</label>
@@ -1223,6 +1308,7 @@
 
           <fieldset class="editor-section">
             <legend>Publishing information</legend>
+            <p class="section-description">Control visibility and where the certificate appears in the list.</p>
             <div class="grid">
               <div>
                 <label for="certificate-field-status">Status</label>
