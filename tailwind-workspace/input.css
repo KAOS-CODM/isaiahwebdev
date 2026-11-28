@@ -160,7 +160,7 @@
       backdrop-filter: blur(12px);
       background: rgba(23, 20, 15, 0.9);
       border-bottom: 1px solid var(--color-border-subtle);
-      overflow: hidden;
+      overflow: visible;
   }
   
   /* Milestone 3 — wordmark. It is nowrap so it never breaks mid-bar, uses a
@@ -233,6 +233,50 @@
   .nav-link:hover::after,
   .nav-link.active::after {
       width: 100%;
+  }
+
+  .nav-toggle {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 5px;
+      width: 44px;
+      height: 44px;
+      padding: 10px;
+      border: 1px solid var(--color-border-subtle);
+      border-radius: 8px;
+      background: rgba(255, 251, 235, 0.03);
+      color: var(--color-text-light);
+      cursor: pointer;
+      transition: border-color var(--dur) var(--ease-smooth), background-color var(--dur) var(--ease-smooth);
+  }
+
+  .nav-toggle:hover {
+      border-color: rgba(245, 185, 66, 0.45);
+      background: rgba(245, 185, 66, 0.08);
+  }
+
+  .nav-toggle__line {
+      display: block;
+      width: 20px;
+      height: 2px;
+      background: currentColor;
+      border-radius: 2px;
+      transition: transform var(--dur) var(--ease-smooth), opacity var(--dur) var(--ease-smooth);
+      transform-origin: center;
+  }
+
+  .nav-toggle[aria-expanded="true"] .nav-toggle__line:nth-child(1) {
+      transform: translateY(7px) rotate(45deg);
+  }
+
+  .nav-toggle[aria-expanded="true"] .nav-toggle__line:nth-child(2) {
+      opacity: 0;
+  }
+
+  .nav-toggle[aria-expanded="true"] .nav-toggle__line:nth-child(3) {
+      transform: translateY(-7px) rotate(-45deg);
   }
   
   .container {
@@ -934,24 +978,50 @@
      silently clipped by the bar's `overflow: hidden`. */
   @media (max-width: 767px) {
       .navbar {
-          flex-direction: column;
-          height: auto;
-          padding: 12px 14px;
-          gap: 10px;
+          height: 64px;
+          padding: 0 16px;
+          gap: 12px;
+          overflow: visible;
+      }
+      .nav-toggle {
+          display: inline-flex;
+          margin-left: auto;
       }
       .nav-links {
-          flex-wrap: wrap;
-          justify-content: center;
-          gap: 6px;
+          display: none;
+          position: absolute;
+          top: calc(100% + 1px);
+          left: 0;
+          right: 0;
+          flex-direction: column;
+          align-items: stretch;
+          gap: 2px;
+          padding: 12px 16px 16px;
+          background: rgba(23, 20, 15, 0.98);
+          border-bottom: 1px solid var(--color-border-subtle);
+          box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+          max-height: calc(100dvh - 64px);
+          overflow-y: auto;
+          z-index: 1001;
+      }
+      .nav-links.is-open {
+          display: flex;
       }
       .nav-link {
-          font-size: 0.7rem;
-          padding: 3px 6px;
+          font-size: 0.78rem;
+          padding: 10px 8px;
+          width: 100%;
+      }
+      .nav-link::after {
+          bottom: 4px;
       }
       .logo {
           font-size: 1.15rem;
-          text-align: center;
       }
+  }
+
+  body.nav-menu-open {
+      overflow: hidden;
   }
 
   @media (max-width: 768px) {
@@ -1007,12 +1077,13 @@
   }
   
   @media (max-width: 480px) {
-      /* Milestone 3 — smallest screens only need a tighter bar; the link type
-         scale, link rhythm and wordmark size are inherited from the 767px block. */
       .navbar {
-          padding: 10px 12px;
-          gap: 8px;
+          padding: 0 12px;
       }
+      .nav-links {
+          padding: 10px 12px 14px;
+      }
+  }
 
       /* Hero sections: single column (already stacked from 800px down; the
          minmax() form keeps the track from being content-sized here). */
@@ -1056,13 +1127,14 @@
      A three-column grid gives a balanced 3 + 3 block instead (columns size to
      their content, so nothing overflows at 320px). */
   @media (max-width: 440px) {
-      .nav-links {
-          display: grid;
-          grid-template-columns: repeat(3, auto);
-          justify-content: center;
-          justify-items: center;
+      .nav-toggle {
+          width: 42px;
+          height: 42px;
       }
   }
+
+
+
 
 
   @keyframes float {
@@ -1126,7 +1198,6 @@
       0% { transform: translateX(-100%); }
       100% { transform: translateX(100%); }
   }
-}
 
 /* ---------------------------------------------------------------------------
    Milestone 1A/1B — palette normalization for locked markup.

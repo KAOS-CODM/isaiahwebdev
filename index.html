@@ -303,8 +303,14 @@
             <a href="/" class="logo">
                 ISAIAH<span>WEB</span>DEV
             </a>
+
+            <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="primary-nav-links" aria-label="Open menu">
+                <span class="nav-toggle__line"></span>
+                <span class="nav-toggle__line"></span>
+                <span class="nav-toggle__line"></span>
+            </button>
     
-            <div class="nav-links">
+            <div class="nav-links" id="primary-nav-links">
                 <a href="/" class="nav-link active">Home</a>
                 <a href="/about" class="nav-link">About</a>
                 <a href="/projects" class="nav-link">Projects</a>
@@ -586,6 +592,7 @@
     </main>
 
     <script src="/js/script.js"></script>
+    <script src="/js/nav.js"></script>
     <script src="/js/reveal.js"></script>
     <script src="/js/top.js"></script>
     <script src="/js/footer-loader.js"></script>
