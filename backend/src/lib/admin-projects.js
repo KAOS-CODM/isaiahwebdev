@@ -1,11 +1,11 @@
 /**
  * Validation and document building for admin project writes.
  *
- * Reuses the single shared schema (`js/projects-schema.js`) for slug generation,
- * normalization and URL validation so the CMS stores exactly what the public
- * API, the listing and the server-rendered pages expect. Validation is
- * deliberately explicit (rather than relying on normalization) so malformed
- * payloads are rejected with 400 instead of being silently coerced.
+ * Reuses the backend-owned projects schema for slug generation, normalization
+ * and URL validation so the CMS stores exactly what the public API and the
+ * React frontend expect. Validation is deliberately explicit (rather than
+ * relying on normalization) so malformed payloads are rejected with 400 instead
+ * of being silently coerced.
  *
  * The editor sends the current field names (`shortDescription`, `liveUrl`,
  * `githubUrl`, `problemStatement`); the legacy names (`description`, `site`,

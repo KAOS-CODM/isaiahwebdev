@@ -1,9 +1,9 @@
 /**
  * Services validation/normalization contract for the Node API.
  *
- * The public frontend keeps an equivalent ES module at js/services-schema.js.
- * Both runtimes are deployed independently and no new environment variable is
- * introduced; backend/test/services-schema.test.js verifies parity.
+ * This backend module is the authoritative Services schema. The React frontend
+ * consumes the normalized public API through `src/api/content.js`; it does not
+ * import a frontend copy of this schema.
  */
 
 'use strict';
@@ -319,7 +319,7 @@ function publishedServices(value) {
 }
 
 function servicePagePath(slug) {
-  return `/service?slug=${encodeURIComponent(asText(slug))}`;
+  return `/services/${encodeURIComponent(asText(slug))}`;
 }
 
 function duplicateListingUrls(listings) {

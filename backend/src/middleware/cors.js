@@ -5,7 +5,13 @@
 
 const url = require('node:url');
 
-const DEV_DEFAULTS = ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:8080'];
+const DEV_DEFAULTS = [
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:8080',
+];
 
 /** Default methods/headers advertised for the existing read-only surface. */
 const DEFAULT_METHODS = 'GET, OPTIONS';

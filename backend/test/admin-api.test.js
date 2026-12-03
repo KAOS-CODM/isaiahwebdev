@@ -524,11 +524,9 @@ test('project CRUD, publish/unpublish and preview work end to end', async () => 
     assert.strictEqual(created.body.project.slug, 'cms-managed-project');
     assert.strictEqual(created.body.project.status, 'draft');
 
-    // A draft is invisible to the public API and the public detail page.
+    // A draft is invisible to the public content API.
     const publicBefore = await request(baseUrl, '/api/content/projects');
     assert.deepStrictEqual(publicBefore.body.projects, []);
-    const pageBefore = await request(baseUrl, '/projects/cms-managed-project');
-    assert.strictEqual(pageBefore.response.status, 404);
 
     // The admin listing includes the draft.
     const listed = await request(baseUrl, '/api/admin/projects', { token });
@@ -542,6 +540,9 @@ test('project CRUD, publish/unpublish and preview work end to end', async () => 
     assert.ok(String(preview.response.headers.get('content-type')).includes('text/html'));
     assert.strictEqual(preview.response.headers.get('x-robots-tag'), 'noindex, nofollow');
     assert.ok(preview.body.includes('CMS Managed Project'));
+    assert.ok(preview.body.includes('<style>'));
+    assert.ok(!preview.body.includes('/css/styles.css'));
+    assert.ok(!preview.body.includes('/js/'));
 
     // Preview requires authentication.
     const previewNoAuth = await request(baseUrl, '/api/admin/projects/cms-managed-project/preview');
@@ -558,9 +559,6 @@ test('project CRUD, publish/unpublish and preview work end to end', async () => 
 
     const publicAfter = await request(baseUrl, '/api/content/projects');
     assert.strictEqual(publicAfter.body.projects.length, 1);
-
-    const pageAfter = await request(baseUrl, '/projects/cms-managed-project');
-    assert.strictEqual(pageAfter.response.status, 200);
 
     // Edit the published project.
     const edited = await request(baseUrl, '/api/admin/projects/cms-managed-project', {
@@ -664,16 +662,6 @@ test('structured project fields round-trip through create, edit and the public A
     assert.strictEqual(publishedProject.developmentStatus, 'completed');
     assert.strictEqual(publishedProject.liveUrl, 'https://example.com/app');
     assert.deepStrictEqual(publishedProject.technologies, ['Node.js', 'MongoDB']);
-
-    // The server-rendered detail page shows the case-study sections.
-    const page = await request(baseUrl, '/projects/structured-project');
-    assert.strictEqual(page.response.status, 200);
-    assert.ok(page.body.includes('Problem statement'));
-    assert.ok(page.body.includes('Users needed a thing'));
-    assert.ok(page.body.includes('Solution'));
-    assert.ok(page.body.includes('Key features'));
-    assert.ok(page.body.includes('One'));
-    assert.ok(page.body.includes('Lead developer'));
   });
 });
 
@@ -751,9 +739,6 @@ test('development status never controls public visibility', async () => {
     const slugs = publicList.body.projects.map((p) => p.slug);
     assert.ok(slugs.includes('in-progress-live'));
     assert.ok(!slugs.includes('completed-draft'));
-
-    assert.strictEqual((await request(baseUrl, '/projects/in-progress-live')).response.status, 200);
-    assert.strictEqual((await request(baseUrl, '/projects/completed-draft')).response.status, 404);
   });
 });
 
@@ -841,12 +826,6 @@ test('documents written before the new fields existed still load and render', as
     assert.strictEqual(project.githubUrl, 'https://github.com/old/repo');
     assert.strictEqual(project.developmentStatus, '');
     assert.strictEqual(project.category, '');
-
-    const page = await request(baseUrl, '/projects/legacy-document');
-    assert.strictEqual(page.response.status, 200);
-    assert.ok(page.body.includes('the original problem'));
-    assert.ok(page.body.includes('the original solution'));
-    assert.ok(page.body.includes('old lesson'));
   });
 });
 

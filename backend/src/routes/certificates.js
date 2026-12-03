@@ -2,8 +2,8 @@
  * Read-only certificate content endpoint.
  *
  * `GET /api/content/certificates` returns the published certificates, normalized
- * by the single shared schema (`js/certificates-schema.js`) so the JSON API, the
- * browser listing and the server-rendered pages all agree on slugs and shape.
+ * by the backend-owned certificates schema so the JSON API and the React frontend
+ * agree on slugs and shape.
  *
  * Only published certificates are returned: a document with an explicit non-
  * "published" `status` (for example "draft") is never exposed.

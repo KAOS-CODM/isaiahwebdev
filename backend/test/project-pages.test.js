@@ -9,35 +9,17 @@ const {
   safeJsonLd,
 } = require('../src/lib/project-page.js');
 const { findPublishedProjectBySlug, isValidSlug } = require('../src/lib/project-store.js');
-const { projectPagesHandler, extractSlug, SITE_URL } = require('../src/routes/project-pages.js');
-const { setDb } = require('../src/lib/db-handle.js');
+const { extractProjectSlug } = require('../src/routes/legacy-redirects.js');
 const { loadProjectSchema } = require('../src/lib/project-schema.js');
 
 const schemaPromise = loadProjectSchema();
+const SITE_URL = 'https://isaiahweb.pages.dev';
 
 /**
- * Test suite for the server-rendered project detail pages.
- * Uses mock/test doubles - no live MongoDB dependency.
+ * Tests for the project renderer retained for authenticated admin previews,
+ * plus the legacy project-page redirect helper. Public project pages themselves
+ * are covered in static.test.js.
  */
-
-function createRes() {
-  return {
-    statusCode: 200,
-    headers: {},
-    body: '',
-    ended: false,
-    setHeader(key, value) {
-      this.headers[key.toLowerCase()] = value;
-    },
-    end(body) {
-      if (body !== undefined) this.body += String(body);
-      this.ended = true;
-    },
-    get writableEnded() {
-      return this.ended;
-    },
-  };
-}
 
 function mockDb(docs) {
   return {
@@ -76,8 +58,8 @@ function jsonLdBlocks(html) {
 }
 
 /**
- * Load the route in a fresh process so PUBLIC_SITE_URL is evaluated at module
- * load exactly as it is in the deployed API service.
+ * Load the origin helper in a fresh process so PUBLIC_SITE_URL is evaluated at
+ * module load exactly as it is in the deployed API service.
  */
 function probeSiteUrl(siteUrl) {
   const env = { ...process.env };
@@ -88,17 +70,18 @@ function probeSiteUrl(siteUrl) {
   }
 
   const script = `
-    const { SITE_URL } = require('./src/routes/project-pages.js');
+    const { resolveFrontendOrigin } = require('./src/lib/frontend-origin.js');
     const { buildProjectPage } = require('./src/lib/project-page.js');
+    const siteUrl = resolveFrontendOrigin(process.env.PUBLIC_SITE_URL);
     const html = buildProjectPage(
       { slug: 'probe', title: 'Probe', description: 'Probe', images: [], technologies: [] },
-      { escapeHtml: (value) => String(value), siteUrl: SITE_URL }
+      { escapeHtml: (value) => String(value), siteUrl }
     );
     const blocks = [...html.matchAll(/<script type="application\\/ld\\+json">([\\s\\S]*?)<\\/script>/g)]
       .map((match) => JSON.parse(match[1]));
     const first = (pattern) => (html.match(pattern) || [])[1];
     process.stdout.write(JSON.stringify({
-      siteUrl: SITE_URL,
+      siteUrl,
       canonical: first(/<link rel="canonical" href="([^"]+)">/),
       ogUrl: first(/<meta property="og:url" content="([^"]+)">/),
       ogImage: first(/<meta property="og:image" content="([^"]+)">/),
@@ -119,13 +102,17 @@ function probeSiteUrl(siteUrl) {
   );
 }
 
-test('extractSlug reads a single path segment and rejects nesting', () => {
-  assert.strictEqual(extractSlug('/projects/my-project'), 'my-project');
-  assert.strictEqual(extractSlug('/projects/my-project/'), 'my-project');
-  assert.strictEqual(extractSlug('/projects/a/b'), '');
-  assert.strictEqual(extractSlug('/projects/'), '');
-  assert.strictEqual(extractSlug('/projects'), '');
-  assert.strictEqual(extractSlug('/other/x'), '');
+test('extractProjectSlug reads one safe path segment and rejects nesting', () => {
+  assert.strictEqual(extractProjectSlug('/projects/my-project'), 'my-project');
+  assert.strictEqual(extractProjectSlug('/projects/my-project/'), 'my-project');
+  assert.strictEqual(extractProjectSlug('/projects/My%20Project'), 'My Project');
+  assert.strictEqual(extractProjectSlug('/projects/a/b'), '');
+  assert.strictEqual(extractProjectSlug('/projects/'), '');
+  assert.strictEqual(extractProjectSlug('/projects'), '');
+  assert.strictEqual(extractProjectSlug('/other/x'), '');
+  assert.strictEqual(extractProjectSlug('/projects/..'), '');
+  assert.strictEqual(extractProjectSlug('/projects/a%2Fb'), '');
+  assert.strictEqual(extractProjectSlug('/projects/%E0%A4%A'), '');
 });
 
 test('isValidSlug accepts safe slugs and rejects unsafe input', () => {
@@ -153,11 +140,20 @@ test('buildProjectPage renders crawlable content without JavaScript', async () =
   assert.ok(html.includes('Source Code'));
   assert.ok(html.includes('Back to Projects'));
 
-  // Gallery: main image + switchable thumbnails.
+  // Gallery: main image + switchable thumbnails, resolved against the frontend.
   assert.ok(html.includes('id="project-gallery-main"'));
-  assert.ok(html.includes('src="/images/recipe/one.jpeg"'));
+  assert.ok(html.includes(`src="${SITE_URL}/images/recipe/one.jpeg"`));
   assert.ok(html.includes('class="project-gallery-thumb"'));
-  assert.ok(html.includes('data-src="/images/recipe/two.jpeg"'));
+  assert.ok(html.includes(`data-src="${SITE_URL}/images/recipe/two.jpeg"`));
+
+  // The authenticated preview must be self-contained, not depend on the retired
+  // static public assets, and must not be indexable.
+  assert.ok(html.includes('<style>'));
+  assert.ok(html.includes('<script>'));
+  assert.ok(html.includes('<meta name="robots" content="noindex, nofollow">'));
+  assert.ok(!html.includes('/css/styles.css'));
+  assert.ok(!html.includes('/js/'));
+  assert.ok(!html.includes('fontawesome-free'));
 });
 
 test('buildProjectPage emits project-specific SEO metadata', async () => {
@@ -297,17 +293,16 @@ test('canonicalUrl builds the site path', () => {
 
 test('PUBLIC_SITE_URL defaults to the preferred frontend origin when unset', () => {
   const probe = probeSiteUrl(undefined);
-  const site = 'https://isaiahweb.pages.dev';
 
-  assert.strictEqual(probe.siteUrl, site);
-  assert.strictEqual(probe.canonical, `${site}/projects/probe`);
-  assert.strictEqual(probe.ogUrl, `${site}/projects/probe`);
-  assert.strictEqual(probe.ogImage, `${site}/images/profile.jpg`);
-  assert.strictEqual(probe.softwareAppId, `${site}/projects/probe#project`);
-  assert.strictEqual(probe.authorId, `${site}/#isaiah-adelowo`);
-  assert.strictEqual(probe.breadcrumbHome, `${site}/`);
-  assert.strictEqual(probe.breadcrumbProjects, `${site}/projects`);
-  assert.strictEqual(probe.breadcrumbProject, `${site}/projects/probe`);
+  assert.strictEqual(probe.siteUrl, SITE_URL);
+  assert.strictEqual(probe.canonical, `${SITE_URL}/projects/probe`);
+  assert.strictEqual(probe.ogUrl, `${SITE_URL}/projects/probe`);
+  assert.strictEqual(probe.ogImage, `${SITE_URL}/images/profile.jpg`);
+  assert.strictEqual(probe.softwareAppId, `${SITE_URL}/projects/probe#project`);
+  assert.strictEqual(probe.authorId, `${SITE_URL}/#isaiah-adelowo`);
+  assert.strictEqual(probe.breadcrumbHome, `${SITE_URL}/`);
+  assert.strictEqual(probe.breadcrumbProjects, `${SITE_URL}/projects`);
+  assert.strictEqual(probe.breadcrumbProject, `${SITE_URL}/projects/probe`);
 });
 
 test('PUBLIC_SITE_URL overrides the default across canonical, OG, JSON-LD and breadcrumbs', () => {
@@ -357,104 +352,4 @@ test('findPublishedProjectBySlug rejects invalid slugs before querying', async (
   };
   assert.strictEqual(await findPublishedProjectBySlug(db, '../bad'), null);
   assert.strictEqual(await findPublishedProjectBySlug(db, 'UPPER'), null);
-});
-
-test('projectPagesHandler renders 200 HTML for a published project', async () => {
-  setDb(mockDb([{ title: 'Recipe Submission Website', description: 'Published one.' }]));
-  const res = createRes();
-
-  await projectPagesHandler({ method: 'GET' }, res, '/projects/recipe-submission-website');
-
-  assert.strictEqual(res.statusCode, 200);
-  assert.strictEqual(res.headers['content-type'], 'text/html; charset=utf-8');
-  assert.ok(res.body.includes('Recipe Submission Website'));
-  assert.ok(res.body.includes('<link rel="canonical"'));
-  setDb(null);
-});
-
-test('projectPagesHandler returns 404 for missing, draft and invalid slugs', async () => {
-  setDb(mockDb([{ title: 'Secret Draft', description: 'x', status: 'draft' }]));
-  {
-    const res = createRes();
-    await projectPagesHandler({ method: 'GET' }, res, '/projects/nonexistent');
-    assert.strictEqual(res.statusCode, 404);
-  }
-  {
-    const res = createRes();
-    await projectPagesHandler({ method: 'GET' }, res, '/projects/secret-draft');
-    assert.strictEqual(res.statusCode, 404);
-  }
-  {
-    const res = createRes();
-    await projectPagesHandler({ method: 'GET' }, res, '/projects/Not%20A%20Slug');
-    assert.strictEqual(res.statusCode, 404);
-  }
-  setDb(null);
-});
-
-test('projectPagesHandler returns 503 when no database is available', async () => {
-  setDb(null);
-  const res = createRes();
-
-  await projectPagesHandler({ method: 'GET' }, res, '/projects/anything');
-
-  assert.strictEqual(res.statusCode, 503);
-});
-
-test('projectPagesHandler returns 405 with Allow for non-GET/HEAD', async () => {
-  setDb(mockDb([]));
-  const res = createRes();
-
-  await projectPagesHandler({ method: 'POST' }, res, '/projects/x');
-
-  assert.strictEqual(res.statusCode, 405);
-  assert.strictEqual(res.headers['allow'], 'GET, HEAD');
-  setDb(null);
-});
-
-test('projectPagesHandler answers HEAD requests with headers but no body', async () => {
-  setDb(mockDb([{ title: 'Recipe Submission Website', description: 'Published one.' }]));
-  const res = createRes();
-
-  await projectPagesHandler({ method: 'HEAD' }, res, '/projects/recipe-submission-website');
-
-  assert.strictEqual(res.statusCode, 200);
-  assert.strictEqual(res.headers['content-type'], 'text/html; charset=utf-8');
-  assert.strictEqual(res.body, '');
-  setDb(null);
-});
-
-test('the HTTP server serves project pages without an Origin header (no CORS gate)', async () => {
-  const { createServer } = require('../src/index.js');
-  setDb(mockDb([{ title: 'Recipe Submission Website', description: 'Published one.' }]));
-
-  const server = createServer();
-  await new Promise((resolve) => server.listen(0, resolve));
-  const baseUrl = `http://localhost:${server.address().port}`;
-
-  try {
-    // No Origin header: this mirrors a real browser navigation or a crawler.
-    const okResponse = await fetch(`${baseUrl}/projects/recipe-submission-website`);
-    assert.strictEqual(okResponse.status, 200);
-    assert.ok(okResponse.headers.get('content-type').includes('text/html'));
-    const html = await okResponse.text();
-    assert.ok(html.includes('<h1 id="project-title">Recipe Submission Website</h1>'));
-
-    const missingResponse = await fetch(`${baseUrl}/projects/nope`);
-    assert.strictEqual(missingResponse.status, 404);
-
-    // The public read-only projects API is reachable without an Origin header
-    // (same-origin browser fetches omit it), so the listing works through the
-    // one local server. Other API paths still require an Origin.
-    const apiResponse = await fetch(`${baseUrl}/api/content/projects`);
-    assert.strictEqual(apiResponse.status, 200);
-    const apiBody = await apiResponse.json();
-    assert.ok(Array.isArray(apiBody.projects));
-
-    const gatedResponse = await fetch(`${baseUrl}/api/unknown`);
-    assert.strictEqual(gatedResponse.status, 403);
-  } finally {
-    await new Promise((resolve) => server.close(resolve));
-    setDb(null);
-  }
 });

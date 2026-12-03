@@ -79,6 +79,16 @@ test('GET /health returns 200 with JSON', async () => {
   assert.ok(typeof body.uptime === 'number' && body.uptime >= 0);
 });
 
+test('GET /health returns 200 without an Origin header', async () => {
+  const response = await fetch(`${testContext.baseUrl}/health`);
+  const body = await response.json();
+
+  assert.strictEqual(response.status, 200);
+  assert.strictEqual(response.headers.get('content-type'), 'application/json');
+  assert.strictEqual(response.headers.get('access-control-allow-origin'), null);
+  assert.strictEqual(body.ok, true);
+});
+
 test('GET /health returns correct content-type', async () => {
   const { response } = await request(testContext.baseUrl, '/health');
   assert.strictEqual(response.headers.get('content-type'), 'application/json');

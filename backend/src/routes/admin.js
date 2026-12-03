@@ -39,9 +39,8 @@
  * in until the eight-hour expiry. A bearer `Authorization` header is still
  * accepted first for non-browser API clients; the cookie is the fallback.
  *
- * Draft projects are never exposed by the public API or the public
- * `/projects/<slug>` pages; the preview HTML is authenticated and marked
- * `X-Robots-Tag: noindex, nofollow`.
+ * Draft projects are never exposed by the public content API; the authenticated
+ * preview HTML is marked `X-Robots-Tag: noindex, nofollow`.
  *
  * Note on logout: tokens are stateless (HMAC-signed) so the server keeps no
  * session to revoke. Logout clears the cookie; an outstanding token remains
@@ -57,7 +56,7 @@ const { readJsonBody } = require('../lib/request-body');
 const { loadProjectSchema } = require('../lib/project-schema');
 const { loadCertificateSchema } = require('../lib/certificate-schema');
 const { buildProjectPage } = require('../lib/project-page');
-const { SITE_URL } = require('./project-pages');
+const { getFrontendOrigin } = require('../lib/frontend-origin');
 const auth = require('../lib/admin-auth');
 const accounts = require('../lib/admin-accounts');
 const { validateProjectInput, deriveSlug, buildProjectDoc } = require('../lib/admin-projects');
@@ -78,7 +77,7 @@ const ADMIN_COOKIE_PATH = '/api/admin';
 const ADMIN_COOKIE_MAX_AGE_SECONDS = auth.TOKEN_TTL_SECONDS;
 
 /**
- * Resolve the SameSite attribute. `None` is required when the static frontend
+ * Resolve the SameSite attribute. `None` is required when the React frontend
  * and the API are different sites (the production layout), `Lax`/`Strict` keep
  * the cookie scoped to same-site requests (the local-development layout).
  * @param {string|undefined} raw
@@ -584,7 +583,7 @@ async function previewProject(req, res, db, slug) {
   }
 
   const { escapeHtml } = await loadProjectSchema();
-  const html = buildProjectPage(project, { escapeHtml, siteUrl: SITE_URL });
+  const html = buildProjectPage(project, { escapeHtml, siteUrl: getFrontendOrigin() });
 
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -691,6 +690,7 @@ async function handleCertificateItem(req, res, pathname) {
     return;
   }
   var { slug, action } = parsed;
+  var updated;
 
   if (action === 'publish') {
     if (req.method !== 'POST') {
@@ -698,7 +698,7 @@ async function handleCertificateItem(req, res, pathname) {
       sendJsonError(res, Errors.methodNotAllowed());
       return;
     }
-    var updated = await certStore.setStatus(db, slug, 'published');
+    updated = await certStore.setStatus(db, slug, 'published');
     if (!updated) {
       sendJsonError(res, Errors.notFound('Certificate not found'));
       return;
@@ -713,7 +713,7 @@ async function handleCertificateItem(req, res, pathname) {
       sendJsonError(res, Errors.methodNotAllowed());
       return;
     }
-    var updated = await certStore.setStatus(db, slug, 'draft');
+    updated = await certStore.setStatus(db, slug, 'draft');
     if (!updated) {
       sendJsonError(res, Errors.notFound('Certificate not found'));
       return;
@@ -765,7 +765,7 @@ async function handleCertificateItem(req, res, pathname) {
         : existing.displayOrder;
 
     var doc = buildCertificateDoc({ input, existing, slug: slug, schema, displayOrder });
-    var updated = await certStore.updateCertificate(db, slug, doc);
+    updated = await certStore.updateCertificate(db, slug, doc);
     if (!updated) {
       sendJsonError(res, Errors.notFound('Certificate not found'));
       return;

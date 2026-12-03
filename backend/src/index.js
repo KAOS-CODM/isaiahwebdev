@@ -12,10 +12,8 @@ const { notFoundHandler } = require('./routes/notFound');
 const { projectsHandler } = require('./routes/projects');
 const { certificatesHandler, certificateItemHandler } = require('./routes/certificates');
 const { servicesHandler, serviceItemHandler } = require('./routes/services');
-const { projectPagesHandler } = require('./routes/project-pages');
+const { legacyRedirectHandler } = require('./routes/legacy-redirects');
 const { adminHandler } = require('./routes/admin');
-const { staticHandler } = require('./routes/static');
-const { isPublicStaticRequest, frontendServingEnabled } = require('./lib/static-site');
 const { setDb } = require('./lib/db-handle');
 const { ensureSlugIndex } = require('./lib/project-store');
 const { ensureCertificateIndexes } = require('./lib/certificate-store');
@@ -36,18 +34,18 @@ try {
   process.exit(1);
 }
 
-// Create CORS middleware. The strict instance gates health and unknown routes.
-// The public read-only projects API uses a variant that also accepts requests
-// with no Origin (same-origin browser reads), while its cross-origin allowlist
-// is unchanged.
+// Create CORS middleware. The strict instance gates unknown routes. Public
+// read-only endpoints and health checks accept requests with no Origin
+// (same-origin browser reads and platform health probes) while applying the
+// same allowlist to any browser Origin.
 const corsMiddleware = createCorsMiddleware(allowedOrigins);
 const publicReadCorsMiddleware = createCorsMiddleware(allowedOrigins, { allowMissingOrigin: true });
 
-// Admin API: same-origin locally (unified dev server) and cross-origin from the
-// static frontend in production. Sessions use an HttpOnly cookie, so credentialed
-// requests are allowed. CSRF is mitigated by the strict origin allowlist plus
-// JSON-only bodies (a cross-site write needs a preflight a disallowed origin
-// cannot pass) and the cookie's same-site scoping.
+// Admin API: same-origin reads and cross-origin requests from the React frontend
+// are supported. Sessions use an HttpOnly cookie, so credentialed requests are
+// allowed. CSRF is mitigated by the strict origin allowlist plus JSON-only
+// bodies (a cross-site write needs a preflight a disallowed origin cannot pass)
+// and the cookie's same-site scoping.
 const adminCorsMiddleware = createCorsMiddleware(allowedOrigins, {
   allowMissingOrigin: true,
   allowCredentials: true,
@@ -74,29 +72,11 @@ function dispatch(req, res) {
   const parsedUrl = url.parse(req.url, true);
   const pathname = parsedUrl.pathname;
 
-  // Canonical project listing URL. The listing page uses relative asset paths,
-  // so it must be served without a trailing slash: /projects/ -> /projects.
-  if (pathname === '/projects/') {
-    res.statusCode = 301;
-    res.setHeader('Location', '/projects');
-    res.end();
+  // Retired backend-rendered public pages. The React/TanStack frontend owns
+  // these URLs, so legacy requests are permanently redirected before the strict
+  // API gate. API, health, and authentication paths are never matched.
+  if (legacyRedirectHandler(req, res, pathname, parsedUrl.search)) {
     return;
-  }
-
-  // Canonical admin URL. The admin page is a single file; /admin/ is normalized
-  // to /admin so its relative asset paths resolve from the site root.
-  if (pathname === '/admin/') {
-    res.statusCode = 301;
-    res.setHeader('Location', '/admin');
-    res.end();
-    return;
-  }
-
-  // Server-rendered project detail pages are navigated to directly by browsers
-  // and crawlers, which do not send an Origin header. They must not go through
-  // the cross-origin API gate (which would otherwise answer 403).
-  if (pathname.startsWith('/projects/')) {
-    return projectPagesHandler(req, res, pathname);
   }
 
   // Public read-only projects API. Same-origin browser requests omit Origin, so
@@ -118,7 +98,9 @@ function dispatch(req, res) {
   // Public certificate detail: /api/content/certificates/:slug
   if (pathname.startsWith("/api/content/certificates/")) {
     const slug = pathname.replace("/api/content/certificates/", "");
-    certificateItemHandler(req, res, slug);
+    publicReadCorsMiddleware(req, res, () => {
+      if (!res.writableEnded) certificateItemHandler(req, res, slug);
+    });
     return;
   }
   // Public read-only Services API. The exact list path is checked before the
@@ -137,9 +119,11 @@ function dispatch(req, res) {
     return;
   }
 
-  // Health endpoint (strict cross-origin gate).
+  // Health endpoint. Health probes from Render and monitoring services do not
+  // send an Origin header, so missing Origin is accepted here. Allowed browser
+  // origins still receive the same explicit CORS headers as other public reads.
   if (pathname === '/health') {
-    corsMiddleware(req, res, () => {
+    publicReadCorsMiddleware(req, res, () => {
       if (res.writableEnded) return;
       const handled = healthHandler(req, res);
       if (!handled) {
@@ -157,18 +141,6 @@ function dispatch(req, res) {
     adminCorsMiddleware(req, res, () => {
       if (!res.writableEnded) adminHandler(req, res, pathname);
     });
-    return;
-  }
-
-  // Unified local development: serve the public frontend from an explicit
-  // allowlist. Disabled in production, where the backend stays API-only.
-  if (frontendServingEnabled() && isPublicStaticRequest(pathname)) {
-    if (staticHandler(req, res, pathname)) return;
-    // Public path shape but no file on disk: a plain 404, not the cross-origin
-    // API gate (a missing asset must not surface as a 403).
-    res.statusCode = 404;
-    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    res.end('Not found');
     return;
   }
 

@@ -3,9 +3,8 @@
  *
  * The three projects still kept in `data/projects.json` predate the CMS and are
  * preserved by `readLocalProjects`. This module only *plans* their migration: it
- * derives stable slugs through the single shared schema (`js/projects-schema.js`)
- * and returns the canonical create payloads for projects that are not already in
- * the CMS.
+ * derives stable slugs through the backend-owned projects schema and returns the
+ * canonical create payloads for projects that are not already in the CMS.
  *
  * It deliberately performs no writes and needs no network or database access, so
  * the planning logic is unit-testable. The executable companion

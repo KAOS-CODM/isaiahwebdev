@@ -119,11 +119,11 @@ test('Disallowed origin does not receive Access-Control-Allow-Origin header', as
   }
 });
 
-test('Missing Origin header returns 403 with error envelope', async () => {
+test('Missing Origin header returns 403 on strict routes', async () => {
   const testContext = await startTestServer();
   
   try {
-    const { response, body } = await request(testContext.baseUrl, '/health');
+    const { response, body } = await request(testContext.baseUrl, '/api/unknown');
     assert.strictEqual(response.status, 403);
     assert.strictEqual(response.headers.get('content-type'), 'application/json');
     
@@ -200,6 +200,45 @@ test('Disallowed origin on preflight does not receive CORS headers', async () =>
     });
     assert.strictEqual(response.status, 204);
     assert.strictEqual(response.headers.get('access-control-allow-origin'), null);
+  } finally {
+    await testContext.close();
+  }
+});
+test('Development: Allowed origin http://localhost:5173 receives CORS headers', async () => {
+  const testContext = await startTestServer();
+
+  try {
+    const { response } = await request(testContext.baseUrl, '/health', {
+      headers: { 'Origin': 'http://localhost:5173' }
+    });
+    assert.strictEqual(response.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+  } finally {
+    await testContext.close();
+  }
+});
+
+test('Development: Allowed origin http://127.0.0.1:5173 receives CORS headers', async () => {
+  const testContext = await startTestServer();
+
+  try {
+    const { response } = await request(testContext.baseUrl, '/health', {
+      headers: { 'Origin': 'http://127.0.0.1:5173' }
+    });
+    assert.strictEqual(response.headers.get('access-control-allow-origin'), 'http://127.0.0.1:5173');
+  } finally {
+    await testContext.close();
+  }
+});
+
+test('Public certificate detail allows allowed dev origin through CORS middleware', async () => {
+  const testContext = await startTestServer();
+
+  try {
+    const { response } = await request(testContext.baseUrl, '/api/content/certificates/example-slug', {
+      headers: { 'Origin': 'http://localhost:5173' }
+    });
+    assert.strictEqual(response.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+    assert.notStrictEqual(response.status, 403);
   } finally {
     await testContext.close();
   }

@@ -1,17 +1,15 @@
 /**
  * Loader for the single shared certificate schema.
  *
- * The canonical schema lives at `js/certificates-schema.js` and is used unchanged by
- * the browser loaders, the backend that renders the certificate detail pages and
- * serves the JSON API, and the tests. It is an ES module, while this backend is
- * CommonJS, so it is loaded with a cached dynamic `import()` (supported by every
- * Node version in the supported range).
+ * The canonical schema is backend-owned at `./certificates-schema.mjs` (ESM) and
+ * is loaded from CommonJS via a cached dynamic `import()`. This preserves the
+ * original schema behavior/exports after the legacy `js/` frontend directory
+ * was removed during migration.
  *
  * Resolution order (first existing path wins):
- *   1. CERTIFICATES_SCHEMA_PATH environment override (used when the API service is
- *      deployed with a root directory that does not include the repository's
- *      `js/` folder).
- *   2. <repo-root>/js/certificates-schema.js  (backend run from the repository)
+ *   1. CERTIFICATES_SCHEMA_PATH environment override (deployment/layout override)
+ *   2. <backend>/src/lib/certificates-schema.mjs (backend-owned canonical copy)
+ *   3. <repo-root>/js/certificates-schema.js (legacy fallback, if present)
  */
 
 'use strict';
@@ -22,6 +20,7 @@ const { pathToFileURL } = require('node:url');
 
 const CANDIDATE_PATHS = [
   process.env.CERTIFICATES_SCHEMA_PATH,
+  path.resolve(__dirname, 'certificates-schema.mjs'),
   path.resolve(__dirname, '..', '..', '..', 'js', 'certificates-schema.js'),
 ].filter(Boolean);
 

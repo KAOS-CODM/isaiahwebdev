@@ -1,13 +1,14 @@
 /**
- * Server-side HTML rendering for the project detail pages.
+ * Server-side HTML rendering retained for authenticated admin project previews.
  *
- * The markup mirrors the existing portfolio design (same navigation, sections,
- * classes and scripts) so the server-rendered pages are indistinguishable from
- * the rest of the site. All project data is interpolated into the response as
- * escaped HTML, and structured data is serialized safely, so the page is valid
- * and crawlable without any client-side JavaScript.
+ * Public project pages are owned by the React frontend; the API only renders
+ * saved projects here for the authenticated preview endpoint. The document is
+ * deliberately self-contained: it inlines its preview styles and gallery script
+ * so it never depends on the retired static `/css` or `/js` files. All project
+ * data is interpolated as escaped HTML, and structured data is serialized
+ * safely.
  *
- * Pure functions: everything needed (escapeHtml, the public site URL) is passed
+ * Pure functions: everything needed (escapeHtml, the frontend origin) is passed
  * in, which keeps the renderer trivially unit-testable.
  */
 
@@ -17,17 +18,171 @@
 const AUTHOR_HANDLE = 'isaiah-adelowo';
 
 /**
- * Turn a possibly-relative image path into a root-relative URL.
- * Absolute http(s) URLs (e.g. Cloudinary) are left untouched.
- * @param {unknown} src
- * @returns {string}
+ * Self-contained preview styling. Mirrors the current frontend's warm-charcoal
+ * and amber visual language while staying independent of the frontend build.
  */
-function toRootRelative(src) {
-  const value = String(src == null ? '' : src).trim();
-  if (!value) return '';
-  if (/^https?:\/\//i.test(value)) return value;
-  return value.startsWith('/') ? value : `/${value}`;
-}
+const PREVIEW_STYLES = `
+    :root {
+      color-scheme: dark;
+      --obsidian: #080808;
+      --surface: #0e0e0e;
+      --surface-raised: #141414;
+      --ink: #f5f5f5;
+      --ink-soft: #a3a39b;
+      --amber: #f5b942;
+      --gold: #fde68a;
+      --line: rgba(255, 255, 255, 0.08);
+      --font-body: "Exo 2", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-display: "Orbitron", "Exo 2", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 15% 0%, rgba(245, 185, 66, 0.12), transparent 34rem),
+        radial-gradient(circle at 85% 10%, rgba(253, 230, 138, 0.06), transparent 30rem),
+        var(--obsidian);
+      color: var(--ink);
+      font-family: var(--font-body);
+      line-height: 1.65;
+    }
+    a { color: inherit; }
+    img { max-width: 100%; }
+    h1, h2 { font-family: var(--font-display); line-height: 1.1; letter-spacing: -0.025em; }
+    h1 { margin: 0; font-size: clamp(2rem, 6vw, 4.5rem); }
+    h2 { margin: 2rem 0 0.75rem; color: var(--gold); font-size: clamp(1.15rem, 2.5vw, 1.55rem); }
+    p { margin: 0 0 1rem; }
+    .container { width: min(1100px, calc(100% - 2rem)); margin: 0 auto; }
+    .content-wrapper { max-width: 850px; }
+    .text-left { text-align: left; }
+    .text-text-dim { color: var(--ink-soft); }
+    .large-text { color: var(--gold); font-size: 1.1rem; }
+    .section-padding { padding: clamp(2.5rem, 7vw, 5rem) 0; }
+    .section-header { margin: 0 auto 2rem; max-width: 900px; text-align: center; }
+    .mt-16 { margin-top: 4rem; }
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.9rem clamp(1rem, 4vw, 2rem);
+      border-bottom: 1px solid var(--line);
+      background: rgba(8, 8, 8, 0.88);
+      backdrop-filter: blur(18px);
+    }
+    .logo {
+      font-family: var(--font-display);
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-decoration: none;
+    }
+    .logo span { color: var(--amber); }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; }
+    .nav-link {
+      color: var(--ink-soft);
+      font-size: 0.82rem;
+      letter-spacing: 0.03em;
+      text-decoration: none;
+    }
+    .nav-link:hover, .nav-link.active { color: var(--gold); }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      z-index: 100;
+      padding: 0.75rem 1rem;
+      background: var(--gold);
+      color: var(--obsidian);
+    }
+    .skip-link:focus { left: 1rem; top: 1rem; }
+    #project-hero { padding: clamp(3rem, 8vw, 6rem) 0 1rem; }
+    #project-hero .content-wrapper,
+    #project-hero .section-header { text-align: center; margin-inline: auto; }
+    #project-hero .content-wrapper { margin-bottom: 1.5rem; }
+    #project-description { max-width: 60ch; margin: 1rem auto 0; color: var(--ink-soft); font-size: 1.05rem; }
+    #project-technologies { text-align: center; }
+    .project-gallery img { box-shadow: 0 24px 70px rgba(0, 0, 0, 0.42); }
+    .project-gallery-thumbs { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0.65rem; margin-top: 0.75rem; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+    .center-buttons { justify-content: center; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.65rem;
+      padding: 0.65rem 1.1rem;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface-raised);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.88rem;
+      text-decoration: none;
+    }
+    .btn:hover { border-color: rgba(245, 185, 66, 0.5); color: var(--gold); }
+    .btn-primary { border-color: rgba(245, 185, 66, 0.55); background: var(--amber); color: var(--obsidian); font-weight: 700; }
+    .btn-primary:hover { background: var(--gold); color: var(--obsidian); }
+    .project-case-study { border-top: 1px solid var(--line); padding-top: 1rem; }
+    .project-case-study ul { margin: 0 0 1.5rem; padding-left: 1.25rem; color: var(--ink-soft); }
+    .back-to-top {
+      position: fixed;
+      right: 1.25rem;
+      bottom: 1.25rem;
+      display: grid;
+      width: 2.75rem;
+      height: 2.75rem;
+      place-items: center;
+      border: 1px solid rgba(245, 185, 66, 0.45);
+      border-radius: 999px;
+      background: var(--surface-raised);
+      color: var(--gold);
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(0.5rem);
+      transition: opacity 160ms ease, transform 160ms ease;
+    }
+    .back-to-top.is-visible { opacity: 1; pointer-events: auto; transform: translateY(0); }
+    #main-footer { min-height: 4rem; border-top: 1px solid var(--line); }
+    @media (max-width: 640px) {
+      .navbar { align-items: flex-start; }
+      .nav-links { gap: 0.35rem 0.75rem; }
+      .nav-link { font-size: 0.76rem; }
+    }
+`;
+
+/**
+ * Self-contained gallery behaviour for the preview. The public frontend owns
+ * the real project page; this only keeps the authenticated preview interactive.
+ */
+const PREVIEW_SCRIPT = `
+    (() => {
+      const main = document.getElementById('project-gallery-main');
+      document.querySelectorAll('.project-gallery-thumb').forEach((button) => {
+        button.addEventListener('click', () => {
+          if (!main) return;
+          const next = button.getAttribute('data-src');
+          if (!next) return;
+          main.setAttribute('src', next);
+          const alt = button.getAttribute('data-alt');
+          if (alt) main.setAttribute('alt', alt);
+        });
+      });
+      const toTop = document.getElementById('backToTop');
+      if (!toTop) return;
+      const update = () => toTop.classList.toggle('is-visible', window.scrollY > 320);
+      window.addEventListener('scroll', update, { passive: true });
+      toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+      update();
+    })();
+`;
 
 /**
  * Serialize structured data without allowing a `</script>` breakout.
@@ -136,29 +291,33 @@ function toAbsolute(siteUrl, src) {
   return `${siteUrl}${value.startsWith('/') ? value : `/${value}`}`;
 }
 
-function renderGallery(project, escapeHtml) {
+function renderGallery(project, escapeHtml, siteUrl) {
   const images = normalizeImages(project.images);
   if (!images.length) return '';
 
   const main = images[0];
-  const mainSrc = escapeHtml(toRootRelative(main.src));
+  const mainSrc = escapeHtml(toAbsolute(siteUrl, main.src));
   const mainAlt = escapeHtml(main.alt || `${project.title} screenshot 1`);
 
   const thumbs = images.length > 1
     ? `
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:12px;" class="project-gallery-thumbs">
+        <div class="project-gallery-thumbs">
           ${images
-            .map((image, index) => `
+            .map((image, index) => {
+              const src = escapeHtml(toAbsolute(siteUrl, image.src));
+              const alt = escapeHtml(image.alt || `${project.title} screenshot ${index + 1}`);
+              return `
           <button
             type="button"
             class="project-gallery-thumb"
-            data-src="${escapeHtml(toRootRelative(image.src))}"
-            data-alt="${escapeHtml(image.alt || `${project.title} screenshot ${index + 1}`)}"
+            data-src="${src}"
+            data-alt="${alt}"
             aria-label="Show screenshot ${index + 1}"
-            style="padding:0;border:1px solid rgba(255,0,60,0.25);border-radius:10px;background:transparent;cursor:pointer;overflow:hidden;"
+            style="padding:0;border:1px solid rgba(245,185,66,0.25);border-radius:10px;background:transparent;cursor:pointer;overflow:hidden;"
           >
-            <img src="${escapeHtml(toRootRelative(image.src))}" alt="${escapeHtml(image.alt || `${project.title} screenshot ${index + 1}`)}" loading="lazy" style="width:100%;display:block;">
-          </button>`)
+            <img src="${src}" alt="${alt}" loading="lazy" style="width:100%;display:block;">
+          </button>`;
+            })
             .join('')}
         </div>`
     : '';
@@ -183,20 +342,20 @@ function renderLinks(project, escapeHtml) {
   if (liveUrl) {
     links.push(`
           <a href="${escapeHtml(liveUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
-            <i class="fas fa-external-link-alt" aria-hidden="true"></i> Live Demo
+            Live Demo
           </a>`);
   }
 
   if (githubUrl) {
     links.push(`
           <a href="${escapeHtml(githubUrl)}" target="_blank" rel="noopener noreferrer" class="btn">
-            <i class="fab fa-github" aria-hidden="true"></i> Source Code
+            Source Code
           </a>`);
   }
 
   links.push(`
           <a href="/projects" class="btn">
-            <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Projects
+            Back to Projects
           </a>`);
 
   return links.join('');
@@ -307,6 +466,7 @@ function buildProjectPage(project, { escapeHtml, siteUrl }) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
     <title>${escPageTitle}</title>
     <meta name="description" content="${escDescription}">
     <meta name="author" content="IsaiahWebDev">
@@ -332,9 +492,7 @@ ${safeJsonLd(breadcrumb)}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,100..900;1,100..900&family=Orbitron:wght@400..900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/assets/fontawesome-free-5.15.4-web/css/all.min.css">
-    <link rel="stylesheet" href="/css/styles.css">
-    <link rel="icon" href="/icon/favicon.ico">
+    <style>${PREVIEW_STYLES}</style>
 </head>
 <body>
     <main>
@@ -369,7 +527,7 @@ ${safeJsonLd(breadcrumb)}
         <section id="project-content" class="section-padding" data-reveal="up">
             <div class="container" data-project-detail data-project-slug="${escapeHtml(project.slug)}">
                 <div class="content-wrapper text-left">
-${renderGallery(project, escapeHtml)}${technologiesBlock}${renderCaseStudy(project, escapeHtml)}
+${renderGallery(project, escapeHtml, siteUrl)}${technologiesBlock}${renderCaseStudy(project, escapeHtml)}
                     <div class="btn-group center-buttons mt-16">${renderLinks(project, escapeHtml)}
                     </div>
                 </div>
@@ -385,12 +543,7 @@ ${renderGallery(project, escapeHtml)}${technologiesBlock}${renderCaseStudy(proje
         </div>
     </main>
 
-    <script src="/js/script.js"></script>
-    <script src="/js/reveal.js"></script>
-    <script src="/js/top.js"></script>
-    <script src="/js/footer-loader.js"></script>
-    <script src="/js/hero-final-fix.js"></script>
-    <script type="module" src="/js/project-detail.js"></script>
+    <script>${PREVIEW_SCRIPT}</script>
 </body>
 </html>
 `;
@@ -410,8 +563,10 @@ function buildProjectErrorPage({ title, message }) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
     <title>${title} | IsaiahWebDev</title>
-    <link rel="stylesheet" href="/css/styles.css">
-    <link rel="icon" href="/icon/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,100..900;1,100..900&family=Orbitron:wght@400..900&display=swap" rel="stylesheet">
+    <style>${PREVIEW_STYLES}</style>
 </head>
 <body>
     <main>
@@ -437,7 +592,6 @@ function buildProjectErrorPage({ title, message }) {
             <!-- Footer will be loaded here dynamically -->
         </footer>
     </main>
-    <script src="/js/footer-loader.js"></script>
 </body>
 </html>
 `;
@@ -452,5 +606,4 @@ module.exports = {
   renderCaseStudy,
   renderProjectMeta,
   safeJsonLd,
-  toRootRelative,
 };

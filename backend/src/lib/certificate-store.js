@@ -2,13 +2,13 @@
  * Access to the `certificates` collection.
  *
  * Public reads (`listPublishedCertificates`, `findPublishedCertificateBySlug`)
- * are used by the JSON API and the server-rendered pages. Admin reads and
+ * are used by the JSON API and the authenticated preview. Admin reads and
  * writes (`listAllCertificates`, `findCertificateBySlug`, `createCertificate`,
  * `updateCertificate`, `deleteCertificate`, `setStatus`) back the private CMS.
  *
  * All normalization is delegated to the single shared schema
- * (`js/certificates-schema.js`) so the slugs and publication rules used by the
- * API, the browser listing and the server-rendered pages can never drift apart.
+ * (backend-owned certificates schema) so the slugs and publication rules used by
+ * the API and the React frontend cannot drift apart.
  *
  * A certificate is publicly visible only when the shared schema considers it
  * `published` (an explicit non-"published" `status` — e.g. "draft" — is hidden).
@@ -327,76 +327,6 @@ async function reorderCertificates(db, items) {
   return schema.normalizeCertificates(docs);
 }
 
-
-/**
- * List all certificates including drafts. For admin use only.
- * @param {import('mongodb').Db} db
- * @returns {Promise<Array>}
- */
-async function listAllCertificates(db) {
-  const collection = db.collection(COLLECTION_NAME);
-  const docs = await collection.find({}).sort({ displayOrder: 1, issueDate: -1 }).toArray();
-  const schema = await loadCertificateSchema();
-  return schema.normalizeCertificates(docs);
-}
-
-/**
- * Retrieve one certificate by its _id. For admin use only.
- * @param {import('mongodb').Db} db
- * @param {string} id
- * @returns {Promise<object|null>}
- */
-async function findCertificateById(db, id) {
-  const collection = db.collection(COLLECTION_NAME);
-  const raw = await collection.findOne({ _id: new (require("mongodb").ObjectId)(id) });
-  if (!raw) return null;
-  const schema = await loadCertificateSchema();
-  return schema.normalizeCertificate(raw);
-}
-
-/**
- * Reorder certificates. Accepts [{slug, displayOrder}, ...].
- * Only displayOrder may be changed; other fields are rejected.
- * @param {import('mongodb').Db} db
- * @param {Array} items - Array of {slug: string, displayOrder: number}
- * @returns {Promise<object>}
- */
-async function reorderCertificates(db, items) {
-  if (!Array.isArray(items) || items.length === 0) {
-    throw new HttpError(400, "VALIDATION_ERROR", "reorder items must be a non-empty array");
-  }
-
-  // Validate each item
-  const validItems = [];
-  const seenSlugs = new Set();
-  for (const item of items) {
-    if (typeof item !== "object" || item === null || typeof item.slug !== "string" || typeof item.displayOrder !== "number") {
-      throw new HttpError(400, "VALIDATION_ERROR", "each item must be {slug: string, displayOrder: number}");
-    }
-    if (!isValidSlug(item.slug)) {
-      throw new HttpError(400, "VALIDATION_ERROR", "invalid slug: " + item.slug);
-    }
-    if (seenSlugs.has(item.slug)) {
-      throw new HttpError(400, "VALIDATION_ERROR", "duplicate slug: " + item.slug);
-    }
-    seenSlugs.add(item.slug);
-    validItems.push(item);
-  }
-
-  const schema = await loadCertificateSchema();
-  const updatePromises = validItems.map((item) =>
-    db.collection(COLLECTION_NAME).updateOne(
-      { slug: item.slug },
-      { $set: { displayOrder: item.displayOrder, updatedAt: new Date().toISOString() } }
-    )
-  );
-  await Promise.all(updatePromises);
-
-  // Return the updated certificates
-  const slugs = validItems.map((item) => item.slug);
-  const docs = await db.collection(COLLECTION_NAME).find({ slug: { $in: slugs } }).toArray();
-  return schema.normalizeCertificates(docs);
-}
 
 /***
  * List all certificates with status `published`. For public API use only.

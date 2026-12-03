@@ -2,8 +2,8 @@
  * Read-only project content endpoint.
  *
  * `GET /api/content/projects` returns the published projects, normalized by the
- * single shared schema (`js/projects-schema.js`) so the JSON API, the browser
- * listing and the server-rendered detail pages all agree on slugs and shape.
+ * backend-owned projects schema so the JSON API and the React frontend agree on
+ * slugs and shape.
  *
  * Only published projects are returned: a document with an explicit non-
  * "published" status (for example "draft") is never exposed.

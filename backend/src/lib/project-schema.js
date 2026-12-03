@@ -1,16 +1,16 @@
 /**
  * Loader for the single shared project schema.
  *
- * The canonical schema lives at `js/projects-schema.js` and is used unchanged by
- * the browser loaders, the server-rendered pages and the tests. It is an ES
- * module, while this backend is CommonJS, so it is loaded with a cached dynamic
- * `import()` (supported by every Node version in the supported range).
+ * The canonical schema is backend-owned at `./projects-schema.mjs` (ESM) and is
+ * loaded from CommonJS via a cached dynamic `import()`. This preserves the
+ * original schema behavior/exports after the legacy `js/` frontend directory
+ * was removed during migration.
  *
  * Resolution order (first existing path wins):
- *   1. PROJECTS_SCHEMA_PATH environment override (used when the API service is
- *      deployed with a root directory that does not include the repository's
- *      `js/` folder).
- *   2. <repo-root>/js/projects-schema.js  (backend run from the repository)
+ *   1. PROJECTS_SCHEMA_PATH environment override (deployment/layout override)
+ *   2. <backend>/src/lib/projects-schema.mjs (backend-owned canonical copy)
+ *   3. <repo-root>/js/projects-schema.js (legacy fallback for old checkouts;
+ *      this file is not present in the current repository)
  */
 
 'use strict';
@@ -21,6 +21,7 @@ const { pathToFileURL } = require('node:url');
 
 const CANDIDATE_PATHS = [
   process.env.PROJECTS_SCHEMA_PATH,
+  path.resolve(__dirname, 'projects-schema.mjs'),
   path.resolve(__dirname, '..', '..', '..', 'js', 'projects-schema.js'),
 ].filter(Boolean);
 

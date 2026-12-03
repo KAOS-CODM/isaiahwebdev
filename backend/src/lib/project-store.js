@@ -2,13 +2,13 @@
  * Access to the `projects` collection.
  *
  * Public reads (`listPublishedProjects`, `findPublishedProjectBySlug`) are used
- * by the JSON API and the server-rendered pages. Admin reads and writes
+ * by the JSON API and the authenticated preview. Admin reads and writes
  * (`listAllProjects`, `findProjectBySlug`, `createProject`, `updateProject`,
  * `deleteProject`, `setStatus`) back the private CMS.
  *
- * All normalization is delegated to the single shared schema
- * (`js/projects-schema.js`) so the slugs and publication rules used by the API,
- * the browser listing and the server-rendered pages can never drift apart.
+ * All normalization is delegated to the backend-owned projects schema so the
+ * slugs and publication rules used by the API and the React frontend cannot
+ * drift apart.
  *
  * A project is publicly visible only when the shared schema considers it
  * `published` (an explicit non-"published" `status` — e.g. "draft" — is hidden).

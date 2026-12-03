@@ -1,27 +1,24 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const path = require('node:path');
 
 const {
-  PROJECT_ROOT,
-  resolvePublicPath,
-  isPublicStaticRequest,
-  contentTypeFor,
-  frontendServingEnabled,
-} = require('../src/lib/static-site.js');
+  DEFAULT_FRONTEND_ORIGIN,
+  resolveFrontendOrigin,
+  frontendUrl,
+} = require('../src/lib/frontend-origin.js');
 const { setDb } = require('../src/lib/db-handle.js');
 
 /**
- * Tests for the unified local development static server:
- *  - the public allowlist (what may never be exposed)
- *   - serving the public frontend over HTTP from the one backend server
- *   - the narrowly scoped no-Origin allowance for the public projects API
- *   - the /projects/ -> /projects redirect
+ * Tests for the retired public-page routes:
+ *  - legacy /projects and /admin URLs redirect to the React frontend
+ *  - local and production frontend origins are selected correctly
+ *  - slugs and query strings are preserved
+ *  - API, health, and authentication routes are never redirected
+ *  - the backend no longer serves the legacy static site or repository files
  *
- * All HTTP tests use mock/test doubles and ephemeral ports - no live MongoDB.
+ * All HTTP tests use ephemeral ports and no live MongoDB dependency.
  */
 
-/** Minimal DB double matching the shape used by the projects store. */
 function mockDb(docs) {
   return {
     collection: () => ({
@@ -44,294 +41,201 @@ async function withServer(fn) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Path allowlist (pure resolution)
-// ---------------------------------------------------------------------------
-
-test('resolvePublicPath maps every extensionless HTML route', () => {
-  const expected = {
-    '/': 'index.html',
-    '/about': 'about.html',
-    '/projects': 'projects.html',
-    '/project': 'project.html',
-    '/services': 'services.html',
-    '/service': 'service.html',
-    '/certificates': 'certificates.html',
-    '/resume': 'resume.html',
-    '/contact': 'contact.html',
-    '/admin': 'admin.html',
-  };
-  for (const [route, file] of Object.entries(expected)) {
-    const resolved = resolvePublicPath(route);
-    assert.ok(resolved, `expected ${route} to resolve`);
-    assert.strictEqual(resolved.absPath, path.join(PROJECT_ROOT, file));
-    assert.strictEqual(resolved.contentType, 'text/html; charset=utf-8');
+async function withFrontendOrigin(value, fn) {
+  const previous = process.env.PUBLIC_SITE_URL;
+  if (value === undefined) {
+    delete process.env.PUBLIC_SITE_URL;
+  } else {
+    process.env.PUBLIC_SITE_URL = value;
   }
-});
 
-test('resolvePublicPath serves allowlisted directories with correct content types', () => {
-  const cases = [
-    ['/css/styles.css', 'text/css; charset=utf-8'],
-    ['/js/api-config.js', 'text/javascript; charset=utf-8'],
-    ['/js/projects-schema.js', 'text/javascript; charset=utf-8'],
-    ['/js/services-schema.js', 'text/javascript; charset=utf-8'],
-    ['/css/services-public.css', 'text/css; charset=utf-8'],
-    ['/data/projects.json', 'application/json; charset=utf-8'],
-    ['/icon/favicon.ico', 'image/x-icon'],
-    ['/logo/logo.png', 'image/png'],
-    ['/assets/icons/fiverr.svg', 'image/svg+xml'],
-    ['/docs/resume.pdf', 'application/pdf'],
-  ];
-  for (const [route, type] of cases) {
-    const resolved = resolvePublicPath(route);
-    assert.ok(resolved, `expected ${route} to resolve`);
-    assert.strictEqual(resolved.contentType, type, route);
-  }
-});
-
-test('resolvePublicPath serves root public files', () => {
-  assert.strictEqual(resolvePublicPath('/robots.txt').contentType, 'text/plain; charset=utf-8');
-  assert.strictEqual(
-    resolvePublicPath('/sitemap.xml').contentType,
-    'application/xml; charset=utf-8'
-  );
-  assert.strictEqual(
-    resolvePublicPath('/google9b1538b3ddfd9a52.html').contentType,
-    'text/html; charset=utf-8'
-  );
-});
-
-test('resolvePublicPath never exposes repository internals', () => {
-  const forbidden = [
-    '/backend/.env',
-    '/backend/.env.example',
-    '/backend/package.json',
-    '/backend/src/index.js',
-    '/WORKFLOW_BRAIN.md',
-    '/ROADMAP.md',
-    '/README.md',
-    '/LICENSE.md',
-    '/serve_local.py',
-    '/.git/config',
-    '/.gitignore',
-    '/.env',
-    '/tests/projects-schema.test.mjs',
-    '/tailwind-workspace/package.json',
-    '/package.json',
-    '/package-lock.json',
-  ];
-  for (const pathname of forbidden) {
-    assert.strictEqual(resolvePublicPath(pathname), null, pathname);
-  }
-});
-
-test('resolvePublicPath rejects traversal and malformed paths', () => {
-  const rejected = [
-    '/css/../backend/src/index.js',
-    '/css/%2e%2e/backend/src/index.js',
-    '/../backend/.env',
-    '/js/%2e%2e%2f%2e%2e/backend/.env',
-    '/js/api-config.js%00.png',
-    '/css\\styles.css',
-    '/js/./api-config.js',
-    '/%E0%A4%A',
-  ];
-  for (const pathname of rejected) {
-    assert.strictEqual(resolvePublicPath(pathname), null, pathname);
-  }
-});
-
-test('isPublicStaticRequest matches only public path shapes', () => {
-  const allowed = [
-    '/',
-    '/about',
-    '/admin',
-    '/project',
-    '/services',
-    '/service',
-    '/css/styles.css',
-    '/data/projects.json',
-    '/robots.txt',
-    '/sitemap.xml',
-    '/index.html',
-  ];
-  for (const pathname of allowed) {
-    assert.strictEqual(isPublicStaticRequest(pathname), true, pathname);
-  }
-  const denied = [
-    '/backend/.env',
-    '/api/content/projects',
-    '/health',
-    '/foo',
-    '/foo/bar',
-    '/tests/x.js',
-    '/WORKFLOW_BRAIN.md',
-  ];
-  for (const pathname of denied) {
-    assert.strictEqual(isPublicStaticRequest(pathname), false, pathname);
-  }
-});
-
-// ---------------------------------------------------------------------------
-// Integrated HTTP behavior
-// ---------------------------------------------------------------------------
-
-test('serves every public HTML route over HTTP', async () => {
-  await withServer(async (baseUrl) => {
-    for (const route of ['/', '/about', '/projects', '/project', '/services', '/service', '/certificates', '/resume', '/contact', '/admin']) {
-      const res = await fetch(`${baseUrl}${route}`);
-      assert.strictEqual(res.status, 200, route);
-      assert.ok(res.headers.get('content-type').includes('text/html'), route);
-      const html = await res.text();
-      assert.ok(html.length > 0, route);
-      assert.ok(/<(!doctype|html)/i.test(html), route);
+  try {
+    return await fn();
+  } finally {
+    if (previous === undefined) {
+      delete process.env.PUBLIC_SITE_URL;
+    } else {
+      process.env.PUBLIC_SITE_URL = previous;
     }
+  }
+}
+
+async function getRedirect(baseUrl, path, options = {}) {
+  return fetch(`${baseUrl}${path}`, { redirect: 'manual', ...options });
+}
+
+// ---------------------------------------------------------------------------
+// Frontend origin selection (pure)
+// ---------------------------------------------------------------------------
+
+test('frontend origin defaults to the production Cloudflare site', () => {
+  assert.strictEqual(DEFAULT_FRONTEND_ORIGIN, 'https://isaiahweb.pages.dev');
+  assert.strictEqual(resolveFrontendOrigin(undefined), DEFAULT_FRONTEND_ORIGIN);
+  assert.strictEqual(resolveFrontendOrigin(''), DEFAULT_FRONTEND_ORIGIN);
+});
+
+test('frontend origin accepts local and production URLs and normalizes trailing slashes', () => {
+  assert.strictEqual(resolveFrontendOrigin('http://localhost:5173/'), 'http://localhost:5173');
+  assert.strictEqual(
+    resolveFrontendOrigin('https://isaiahweb.pages.dev/'),
+    'https://isaiahweb.pages.dev'
+  );
+});
+
+test('frontend origin rejects non-http(s) values', () => {
+  assert.throws(() => resolveFrontendOrigin('javascript:alert(1)'), /http/);
+});
+
+test('frontendUrl preserves the path and query string', () => {
+  const env = { PUBLIC_SITE_URL: 'http://localhost:5173' };
+  assert.strictEqual(
+    frontendUrl('/projects/af-bookstore', '?ref=legacy&x=1', env),
+    'http://localhost:5173/projects/af-bookstore?ref=legacy&x=1'
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Legacy public page redirects
+// ---------------------------------------------------------------------------
+
+test('/projects and /projects/ redirect to the configured frontend listing', async () => {
+  await withFrontendOrigin('http://localhost:5173', () =>
+    withServer(async (baseUrl) => {
+      for (const pathname of ['/projects', '/projects/']) {
+        const res = await getRedirect(baseUrl, pathname);
+        assert.strictEqual(res.status, 301, pathname);
+        assert.strictEqual(res.headers.get('location'), 'http://localhost:5173/projects', pathname);
+      }
+    })
+  );
+});
+
+test('/projects/:slug redirects to the frontend and preserves the slug and query string', async () => {
+  await withFrontendOrigin('http://localhost:5173', () =>
+    withServer(async (baseUrl) => {
+      const cases = [
+        ['/projects/af-bookstore', 'http://localhost:5173/projects/af-bookstore'],
+        [
+          '/projects/My%20Project?ref=legacy&x=1',
+          'http://localhost:5173/projects/My%20Project?ref=legacy&x=1',
+        ],
+        [
+          '/projects/recipe-submission-website/?utm=test',
+          'http://localhost:5173/projects/recipe-submission-website?utm=test',
+        ],
+      ];
+
+      for (const [pathname, location] of cases) {
+        const res = await getRedirect(baseUrl, pathname);
+        assert.strictEqual(res.status, 301, pathname);
+        assert.strictEqual(res.headers.get('location'), location, pathname);
+      }
+    })
+  );
+});
+
+test('/admin and /admin/ redirect to the frontend admin entry and preserve the query string', async () => {
+  await withFrontendOrigin('http://localhost:5173', () =>
+    withServer(async (baseUrl) => {
+      for (const pathname of ['/admin', '/admin/']) {
+        const res = await getRedirect(baseUrl, pathname);
+        assert.strictEqual(res.status, 301, pathname);
+        assert.strictEqual(res.headers.get('location'), 'http://localhost:5173/admin', pathname);
+      }
+
+      const withQuery = await getRedirect(baseUrl, '/admin/?returnTo=%2Fadmin%2Fdashboard');
+      assert.strictEqual(withQuery.status, 301);
+      assert.strictEqual(
+        withQuery.headers.get('location'),
+        'http://localhost:5173/admin?returnTo=%2Fadmin%2Fdashboard'
+      );
+    })
+  );
+});
+
+test('legacy redirects use the production frontend origin when PUBLIC_SITE_URL is unset', async () => {
+  await withFrontendOrigin(undefined, () =>
+    withServer(async (baseUrl) => {
+      const res = await getRedirect(baseUrl, '/projects/af-bookstore?x=1');
+      assert.strictEqual(res.status, 301);
+      assert.strictEqual(
+        res.headers.get('location'),
+        'https://isaiahweb.pages.dev/projects/af-bookstore?x=1'
+      );
+    })
+  );
+});
+
+test('HEAD legacy redirects return headers without a body', async () => {
+  await withFrontendOrigin('http://localhost:5173', () =>
+    withServer(async (baseUrl) => {
+      const res = await getRedirect(baseUrl, '/projects/af-bookstore', { method: 'HEAD' });
+      assert.strictEqual(res.status, 301);
+      assert.strictEqual(
+        res.headers.get('location'),
+        'http://localhost:5173/projects/af-bookstore'
+      );
+      assert.strictEqual(await res.text(), '');
+    })
+  );
+});
+
+test('non-GET/HEAD legacy page requests return 405 with Allow', async () => {
+  await withServer(async (baseUrl) => {
+    const res = await getRedirect(baseUrl, '/projects/af-bookstore', { method: 'POST' });
+    assert.strictEqual(res.status, 405);
+    assert.strictEqual(res.headers.get('allow'), 'GET, HEAD');
+    assert.strictEqual(res.headers.get('location'), null);
   });
 });
 
-test('serves allowlisted assets and honors HEAD', async () => {
+test('nested legacy project paths return 404 instead of redirecting', async () => {
   await withServer(async (baseUrl) => {
-    const css = await fetch(`${baseUrl}/css/styles.css`);
-    assert.strictEqual(css.status, 200);
-    assert.ok(css.headers.get('content-type').includes('text/css'));
-    assert.ok((await css.text()).length > 0);
-
-    const js = await fetch(`${baseUrl}/js/api-config.js`);
-    assert.strictEqual(js.status, 200);
-    assert.ok(js.headers.get('content-type').includes('javascript'));
-
-    const json = await fetch(`${baseUrl}/data/projects.json`);
-    assert.strictEqual(js.status, 200);
-    assert.strictEqual(json.headers.get('content-type'), 'application/json; charset=utf-8');
-
-    const head = await fetch(`${baseUrl}/css/styles.css`, { method: 'HEAD' });
-    assert.strictEqual(head.status, 200);
-    assert.strictEqual(await head.text(), '');
+    const res = await getRedirect(baseUrl, '/projects/one/two');
+    assert.strictEqual(res.status, 404);
+    assert.strictEqual(res.headers.get('location'), null);
   });
 });
 
-test('/projects/ redirects to the canonical /projects listing', async () => {
-  await withServer(async (baseUrl) => {
-    const res = await fetch(`${baseUrl}/projects/`, { redirect: 'manual' });
-    assert.strictEqual(res.status, 301);
-    assert.strictEqual(res.headers.get('location'), '/projects');
+// ---------------------------------------------------------------------------
+// Non-page routes and backend boundaries
+// ---------------------------------------------------------------------------
 
-    const followed = await fetch(`${baseUrl}/projects/`);
-    assert.strictEqual(followed.status, 200);
-    assert.ok(followed.headers.get('content-type').includes('text/html'));
-  });
+test('API, health, and admin authentication routes are not redirected', async () => {
+  setDb(mockDb([]));
+  try {
+    await withServer(async (baseUrl) => {
+      const projects = await fetch(`${baseUrl}/api/content/projects`);
+      assert.strictEqual(projects.status, 200);
+      assert.deepStrictEqual((await projects.json()).projects, []);
+
+      const health = await fetch(`${baseUrl}/health`);
+      assert.strictEqual(health.status, 200);
+
+      const session = await fetch(`${baseUrl}/api/admin/session`);
+      assert.strictEqual(session.status, 401);
+
+      const unknown = await fetch(`${baseUrl}/api/unknown`, {
+        headers: { Origin: 'http://localhost:5173' },
+      });
+      assert.strictEqual(unknown.status, 404);
+    });
+  } finally {
+    setDb(null);
+  }
 });
 
-test('/admin/ redirects to the canonical /admin page', async () => {
+test('the backend no longer serves the legacy static site or repository files', async () => {
   await withServer(async (baseUrl) => {
-    const res = await fetch(`${baseUrl}/admin/`, { redirect: 'manual' });
-    assert.strictEqual(res.status, 301);
-    assert.strictEqual(res.headers.get('location'), '/admin');
-
-    const served = await fetch(`${baseUrl}/admin`);
-    assert.strictEqual(served.status, 200);
-    assert.ok(served.headers.get('content-type').includes('text/html'));
-    assert.strictEqual(served.headers.get('x-robots-tag'), null);
-  });
-});
-
-test('never exposes repository internals over HTTP', async () => {
-  await withServer(async (baseUrl) => {
-    for (const pathname of ['/backend/.env', '/WORKFLOW_BRAIN.md', '/.git/config', '/tests/projects-schema.test.mjs']) {
-      // With an allowed Origin, the request reaches the JSON 404 handler.
+    for (const pathname of ['/', '/css/styles.css', '/backend/.env']) {
       const withOrigin = await fetch(`${baseUrl}${pathname}`, {
-        headers: { Origin: 'http://localhost:3000' },
+        headers: { Origin: 'http://localhost:5173' },
       });
       assert.strictEqual(withOrigin.status, 404, pathname);
       assert.ok(withOrigin.headers.get('content-type').includes('application/json'), pathname);
 
-      // Without an Origin, the strict API gate rejects it.
       const noOrigin = await fetch(`${baseUrl}${pathname}`);
       assert.strictEqual(noOrigin.status, 403, pathname);
     }
   });
-});
-
-test('rejects non-GET/HEAD methods on static files', async () => {
-  await withServer(async (baseUrl) => {
-    const res = await fetch(`${baseUrl}/css/styles.css`, { method: 'POST' });
-    assert.strictEqual(res.status, 405);
-    assert.strictEqual(res.headers.get('allow'), 'GET, HEAD');
-  });
-});
-
-test('missing files under public directories return 404, not the API gate', async () => {
-  await withServer(async (baseUrl) => {
-    for (const pathname of ['/css/does-not-exist.css', '/images/missing.png', '/data/missing.json']) {
-      const res = await fetch(`${baseUrl}${pathname}`);
-      assert.strictEqual(res.status, 404, pathname);
-    }
-  });
-});
-
-test('public projects API accepts requests without an Origin header', async () => {
-  setDb(mockDb([{ title: 'Recipe Submission Website', description: 'Published one.' }]));
-  try {
-    await withServer(async (baseUrl) => {
-      const res = await fetch(`${baseUrl}/api/content/projects`);
-      assert.strictEqual(res.status, 200);
-      assert.ok(res.headers.get('content-type').includes('application/json'));
-      const body = await res.json();
-      assert.ok(Array.isArray(body.projects));
-      assert.strictEqual(body.projects.length, 1);
-    });
-  } finally {
-    setDb(null);
-  }
-});
-
-test('public projects API keeps its cross-origin allowlist', async () => {
-  setDb(mockDb([{ title: 'Recipe Submission Website', description: 'Published one.' }]));
-  try {
-    await withServer(async (baseUrl) => {
-      const allowed = await fetch(`${baseUrl}/api/content/projects`, {
-        headers: { Origin: 'http://localhost:3000' },
-      });
-      assert.strictEqual(allowed.status, 200);
-      assert.strictEqual(allowed.headers.get('access-control-allow-origin'), 'http://localhost:3000');
-
-      const disallowed = await fetch(`${baseUrl}/api/content/projects`, {
-        headers: { Origin: 'http://evil.example' },
-      });
-      assert.strictEqual(disallowed.status, 200);
-      assert.strictEqual(disallowed.headers.get('access-control-allow-origin'), null);
-    });
-  } finally {
-    setDb(null);
-  }
-});
-
-test('other API routes still require an Origin header', async () => {
-  await withServer(async (baseUrl) => {
-    const noOrigin = await fetch(`${baseUrl}/api/unknown`);
-    assert.strictEqual(noOrigin.status, 403);
-
-    const withOrigin = await fetch(`${baseUrl}/api/unknown`, {
-      headers: { Origin: 'http://localhost:3000' },
-    });
-    assert.strictEqual(withOrigin.status, 404);
-  });
-});
-
-test('frontend serving is disabled in production', async () => {
-  const previous = process.env.NODE_ENV;
-  process.env.NODE_ENV = 'production';
-  try {
-    await withServer(async (baseUrl) => {
-      const res = await fetch(`${baseUrl}/`, { headers: { Origin: 'http://localhost:3000' } });
-      assert.strictEqual(res.status, 404);
-      assert.ok(res.headers.get('content-type').includes('application/json'));
-    });
-  } finally {
-    if (previous === undefined) {
-      delete process.env.NODE_ENV;
-    } else {
-      process.env.NODE_ENV = previous;
-    }
-  }
 });
