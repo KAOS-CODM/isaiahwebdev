@@ -1,427 +1,175 @@
-# Isaiah Yemi Adelowo — Portfolio
+# IsaiahWebDev Portfolio
 
-A personal developer portfolio for **Isaiah Yemi Adelowo**, built as a static, responsive frontend with a separately deployed Node.js API and a private content-management system.
-
-- **Primary portfolio:** [isaiahweb.pages.dev](https://isaiahweb.pages.dev)
-- **Alternative frontend:** [isaiahwebdev.onrender.com](https://isaiahwebdev.onrender.com)
-- **Repository:** [KAOS-CODM/isaiahwebdev](https://github.com/KAOS-CODM/isaiahwebdev)
-
-The two frontend URLs are independent deployments of the same static site. Neither is the backend, and neither redirects to the other. `https://isaiahweb.pages.dev` is the preferred canonical origin used in SEO metadata.
-
-## Table of contents
-
-- [Overview](#overview)
-- [Features](#features)
-- [Technology stack](#technology-stack)
-- [Architecture](#architecture)
-- [Repository structure](#repository-structure)
-- [Local development](#local-development)
-- [Administrative CMS](#administrative-cms)
-- [Image uploads](#image-uploads)
-- [SEO and discoverability](#seo-and-discoverability)
-- [Testing and quality assurance](#testing-and-quality-assurance)
-- [About the developer](#about-the-developer)
-- [Contact](#contact)
-- [License](#license)
-
-## Overview
-
-This repository contains the portfolio's public pages, shared frontend modules, styling, content fixtures, tests, build tooling, and the CMS API. The public site presents projects, skills, credentials, a resume, and contact information. Content such as projects and certificates is managed through a private admin interface backed by MongoDB rather than being maintained directly in HTML.
-
-The visual language is a near-black charcoal base with amber and gold accents (`#f5b942` and `#fde68a`). GitHub Markdown does not support project CSS, so this README uses structure, tables, and restrained emoji rather than embedded theme styling.
-
-At a glance:
-
-| Component | Location | Role |
-| --- | --- | --- |
-| Primary frontend | <https://isaiahweb.pages.dev> | Preferred canonical portfolio deployment on Cloudflare Pages |
-| Alternative frontend | <https://isaiahwebdev.onrender.com> | Independently accessible static deployment on Render |
-| Backend API | <https://isaiahwebdev-api.onrender.com> | Separately deployed JSON API and private admin surface |
-| Database | MongoDB Atlas (`portfolio_staging`) | Persists projects, certificates, and the administrator account |
-| Image storage | Cloudinary | Stores project images uploaded through the CMS |
-| Contact delivery | EmailJS | Sends messages from the public contact form |
-
-## Features
-
-Confirmed features in the current source:
-
-- 🏠 **Homepage** with a personal introduction, selected work, and an image lightbox.
-- 👤 **About page** describing background, interests, and technical focus.
-- 🧩 **Projects listing** with crawlable initial markup, client-side hydration, project images, and technologies.
-- 📄 **Project detail pages** through both the static `/project?slug=<slug>` shell and server-rendered `/projects/<slug>` responses from the API.
-- 🎓 **Certificates page** that renders published credentials from the CMS API with issuer, date, verification, and validity information.
-- 📑 **Resume page** with downloadable PDF documents under `docs/`.
-- ✉️ **Contact page** with client-side validation and EmailJS delivery.
-- 🔐 **Administrative CMS** for signed-in content management.
-- ✍️ **Project management**: create, edit, publish, unpublish, preview, reorder, feature, and delete projects.
-- 🏅 **Certificate management**: create, edit, publish, unpublish, preview, reorder, and delete certificates.
-- 🖼️ **Project image management**: Cloudinary uploads plus a manual image-URL fallback.
-- 📱 **Responsive interface** built with CSS and Tailwind-generated styles.
-- 🔎 **SEO implementation**: canonical URLs, Open Graph, Twitter cards, JSON-LD, breadcrumbs, `robots.txt`, and a styled XML sitemap.
-
-## Technology stack
-
-| Area | Technology | Actual role in this project |
-| --- | --- | --- |
-| Frontend | HTML5 | Semantic pages for home, about, projects, project detail, certificates, resume, contact, and admin |
-| Frontend | CSS3 | Responsive layouts, dark visual identity, component styles, and sitemap presentation |
-| Frontend | JavaScript (ES modules and classic scripts) | API loading, dynamic rendering, validation, reveal effects, navigation, and admin UI |
-| Frontend build | Tailwind CSS 4 | Utility styles generated from `tailwind-workspace/input.css` into `css/styles.css` via the CLI |
-| Frontend assets | Font Awesome and Google Fonts | Local Font Awesome icons and externally loaded Exo 2 / Orbitron fonts |
-| Backend | Node.js (>= 20.6) | Native `http` server; the API does **not** use Express |
-| Backend | Node.js `crypto` | Password hashing, HMAC token signing, and constant-time verification |
-| Database | MongoDB driver / MongoDB Atlas | Persists projects, certificates, and the single administrator record in `portfolio_staging` |
-| Image storage | Cloudinary | Server-side upload and deletion of project images |
-| Contact delivery | EmailJS | Browser-side contact form delivery using public client identifiers |
-| Tooling | npm and Node test runner | Dependency scripts, dependency install, and automated tests |
-| Version control | Git and GitHub | Source history, collaboration, and issue/security alerts |
-| Hosting | Cloudflare Pages | Primary static frontend deployment |
-| Hosting | Render | Alternative static frontend and separate backend API deployments |
-
-> React, Firebase, and Express.js are **not** part of the implemented production stack. Older README text that claimed otherwise has been removed.
+The portfolio's canonical application now lives at the repository root. The public frontend is a **TanStack Start + React 19 + Vite** SSR application (migrated from a Base44-generated redesign), built as a Cloudflare Worker/Pages-compatible app. The backend/CMS is a separate **native Node.js HTTP service** in `backend/`, backed by MongoDB Atlas.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    subgraph FE["Public frontends"]
-        CF["Cloudflare Pages<br/>isaiahweb.pages.dev<br/>preferred canonical origin"]
-        RS["Render static site<br/>isaiahwebdev.onrender.com<br/>independent deployment"]
-    end
+| Layer | Location | Notes |
+|---|---|---|
+| Frontend app | `src/`, `vite.config.js`, `wrangler.jsonc`, `package.json` | TanStack Start SSR, React 19, Tailwind, shadcn/Radix, TanStack Query. |
+| Committed public assets | `public/` | Profile/hero images, CV, and Search Console verification used by the app. Dynamic `robots.txt` and `sitemap.xml` are Worker routes, not static files. |
+| Legacy source assets/data | `assets/`, `data/`, `icon/`, `images/`, `logo/` | Historical source data retained locally for reference; the backend does not serve these as a website. |
+| Backend/CMS API | `backend/` | Native Node.js `http` server, MongoDB Atlas, admin cookie auth, Cloudinary media, public content APIs. Independent `package.json` and lockfile. |
+| Base44 recovery copy | `Base44-frontend-redesign/` | Local-only recovery source; ignored by Git and not a runtime dependency. |
 
-    API["Backend API on Render<br/>isaiahwebdev-api.onrender.com"]
+## Public Routes
 
-    subgraph DATA["Persistence and services"]
-        DB[("MongoDB Atlas<br/>portfolio_staging")]
-        CLOUD["Cloudinary<br/>project images"]
-        EMAIL["EmailJS<br/>contact form delivery"]
-    end
+- `/` - Home
+- `/about` - About
+- `/process` - Working process
+- `/projects` - Projects listing
+- `/projects/:slug` - Project detail (canonical)
+- `/services` - Services listing
+- `/services/:slug` - Service detail (canonical)
+- `/certificates` - Certificates
+- `/contact` - Contact
+- `/resume` - Resume
+- `/admin/*` - Admin CMS (uses existing backend cookie auth)
 
-    CF -->|"public JSON reads"| API
-    RS -->|"public JSON reads"| API
-    CF -->|"admin CMS requests"| API
-    RS -->|"admin CMS requests"| API
-    API --> DB
-    API --> CLOUD
-    CF --> EMAIL
-    RS --> EMAIL
-```
+The root React/TanStack app is the sole owner of public pages. The backend serves APIs, CMS, authentication, and redirects only. Legacy compatibility routes redirect old URLs: `/project?slug=...` -> `/projects/:slug`, `/service?slug=...` -> `/services/:slug`, and common `*.html` paths. Backend requests for `/projects`, `/projects/:slug`, `/admin`, and `/admin/` permanently redirect to the frontend origin (`PUBLIC_SITE_URL`, default `https://isaiahweb.pages.dev`).
 
-### Public frontend
+## Local Development (Frontend + Backend)
 
-The static frontend owns page structure, styling, navigation, and client-side rendering. It loads published projects from `/api/content/projects` and published certificates from `/api/content/certificates`. `js/api-base.js` sets the production API origin on non-local hosts, while `js/api-config.js` resolves `http://localhost:8080` for local development and falls back to `data/projects.json` when the projects API is unusable. The frontend does not contain backend credentials.
+Run the backend and frontend in separate terminals. The frontend uses Vite environment variables to select the API base URL; the production fallback remains `https://isaiahwebdev-api.onrender.com`.
 
-### Alternative frontend deployment
-
-`https://isaiahwebdev.onrender.com` serves the same static application independently. It is not a redirect to the canonical domain and is not the API. SEO tags still prefer `https://isaiahweb.pages.dev` so that both deployments point to one canonical identity.
-
-### Backend API
-
-The backend is a standalone Node.js service using the built-in HTTP server. It provides:
-
-- Public read-only project and certificate JSON endpoints.
-- Server-rendered project detail HTML at `/projects/<slug>`.
-- A private `/api/admin` surface for projects, certificates, media, and sessions.
-- A `/health` endpoint.
-- Strict CORS origin validation and a non-production allowlisted static-file server for unified local development.
-
-In production the API remains API-only; it does not host the portfolio frontend.
-
-### Database and external services
-
-MongoDB stores the CMS content and the single administrator account. Cloudinary is used only for project images uploaded through the admin interface. EmailJS handles contact-form delivery from the browser. The committed JSON files under `data/` are development/content fixtures and a projects fallback, not the production source of truth for CMS content.
-
-## Repository structure
-
-```text
-isaiahwebdev/
-├── about.html
-├── admin.html
-├── certificates.html
-├── contact.html
-├── index.html
-├── project.html
-├── projects.html
-├── resume.html
-├── README.md
-├── LICENSE.md
-├── QUICK_REFERENCE.md
-├── SEO_VALIDATION_CHECKLIST.md
-├── WORKFLOW_BRAIN.md
-├── robots.txt
-├── serve_local.py
-├── sitemap.xml
-├── assets/                      # Font Awesome and icon assets
-├── backend/
-│   ├── .env.example
-│   ├── package.json
-│   ├── package-lock.json
-│   ├── scripts/
-│   │   └── migrate-legacy-projects.js
-│   ├── src/
-│   │   ├── index.js             # HTTP server and route dispatch
-│   │   ├── lib/                 # DB, auth, schemas, stores, media, rendering
-│   │   ├── middleware/          # CORS validation
-│   │   └── routes/              # public, admin, health, static, project pages
-│   └── test/                    # Node test-runner suites
-├── css/
-│   ├── styles.css               # Generated Tailwind output
-│   ├── style.css
-│   ├── common.css
-│   ├── certificates-public.css
-│   ├── sitemap.css
-│   └── page-specific stylesheets
-├── data/
-│   ├── projects.json            # Fallback project fixture
-│   ├── skills.json
-│   ├── certificates.json
-│   ├── footer.json
-│   └── project-images/
-├── docs/
-│   ├── static-project-generation.md
-│   └── resume PDFs
-├── icon/                        # Favicons
-├── images/                      # Profile and project imagery
-├── js/
-│   ├── api-base.js              # Production API origin override
-│   ├── api-config.js            # API-first loader and local fallback
-│   ├── admin.js                 # Admin UI
-│   ├── admin-api.js             # Cookie-authenticated API client
-│   ├── certificates.js          # Public certificates renderer
-│   ├── project-detail-page.js   # Static project shell renderer and metadata
-│   ├── projects-page.js         # Projects listing behaviour
-│   ├── projects-schema.js       # Shared normalization and URL rules
-│   └── shared UI modules
-├── logo/
-├── scripts/
-│   └── generate-static-projects.mjs
-├── tailwind-workspace/
-│   ├── input.css
-│   ├── package.json
-│   └── package-lock.json
-└── tests/
-    ├── fixtures/
-    └── *.test.mjs               # Frontend and generator tests
-```
-
-`node_modules/`, caches, temporary outputs, and generated browser artifacts are intentionally omitted.
-
-## Local development
-
-### Prerequisites
-
-- Git.
-- Node.js **20.6 or newer** for the backend (`backend/package.json` declares this engine).
-- npm.
-- A MongoDB Atlas connection string for backend and CMS work.
-- Python 3 for the included static development server.
-- A modern browser with ES module support.
-- Tailwind CLI dependencies installed in `tailwind-workspace` only when rebuilding CSS.
-
-### Clone the repository
-
-```bash
-git clone https://github.com/KAOS-CODM/isaiahwebdev.git
-cd isaiahwebdev
-```
-
-### Frontend setup
-
-Serve the static site with the included Python server:
-
-```bash
-python3 serve_local.py
-# http://127.0.0.1:3000
-```
-
-`serve_local.py` supports extensionless routes such as `/about`, `/projects`, `/certificates`, `/resume`, and `/contact`. It binds to `127.0.0.1:3000` and is intended for local development.
-
-Alternatively, after configuring and starting the backend in development mode, the API itself serves an allowlisted set of public frontend files at <http://localhost:8080>. This unified server is disabled when `NODE_ENV=production`.
-
-No frontend `.env` file is required. API origin behaviour is:
-
-- Localhost / `127.0.0.1`: `js/api-config.js` uses `http://localhost:8080`.
-- Deployed non-local hosts: `js/api-base.js` sets `window.PORTFOLIO_API_BASE` to `https://isaiahwebdev-api.onrender.com`.
-- If the projects API is unavailable or unusable, the homepage and listing fall back to `data/projects.json`. Certificates are rendered from the API and do not duplicate static content.
-
-To rebuild Tailwind CSS:
-
-```bash
-cd tailwind-workspace
-npm install
-npm run build
-```
-
-`npm run build` writes the minified output to `../css/styles.css`, so review that tracked file before committing. `npm run watch` and `npm run watch:min` are available for iterative work.
-
-### Backend setup
+### Terminal 1: Backend
 
 ```bash
 cd backend
 npm install
-cp .env.example .env
-# Edit backend/.env with your local values.
 npm run dev
 ```
 
-Useful backend scripts:
+- Default local URL: `http://localhost:8080` (or `PORT` from `backend/.env`).
+- Dev startup uses `node --watch --env-file=./.env src/index.js`.
+- For browser requests from Vite, backend CORS must allow the frontend origin. In development, when `CORS_ORIGINS` is unset, backend defaults include `http://localhost:5173` and `http://127.0.0.1:5173`. If `CORS_ORIGINS` is set in `backend/.env`, include your frontend origin explicitly (for example, `CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173`).
+- To make legacy `/projects...` and `/admin...` redirects point at the local frontend, set `PUBLIC_SITE_URL=http://localhost:5173` in `backend/.env`. When unset, it defaults to `https://isaiahweb.pages.dev`.
 
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Start with `--watch` and load `backend/.env`; default address is <http://localhost:8080> |
-| `npm start` | Start without file watching |
-| `npm test` | Run the backend Node test suites |
-
-The server uses `PORT` when provided and otherwise defaults to `8080`. It requires `MONGODB_URI` to connect to the `portfolio_staging` database. In non-production, missing `CORS_ORIGINS` uses localhost defaults; in production it must be set explicitly.
-
-### Environment variables
-
-`backend/.env.example` is the source of truth. Use placeholders in documentation and never commit real credentials.
-
-| Variable | Required? | Purpose |
-| --- | --- | --- |
-| `PORT` | Optional | API port; defaults to `8080` |
-| `CORS_ORIGINS` | Production: required. Development: optional | Comma-separated canonical origin allowlist |
-| `NODE_ENV` | Optional | Enables production validation, secure cookies, and API-only hosting |
-| `MONGODB_URI` | Required for backend data | MongoDB Atlas connection string for `portfolio_staging` |
-| `MONGODB_DNS_SERVERS` | Optional | Comma-separated DNS servers for Atlas SRV resolution |
-| `PUBLIC_SITE_URL` | Optional | Public origin for canonical/OG/JSON-LD URLs; defaults to `https://isaiahweb.pages.dev` |
-| `PROJECTS_SCHEMA_PATH` | Optional | Absolute path to the shared project schema when deployment layout differs |
-| `ADMIN_COOKIE_SAMESITE` | Optional | `Lax`, `Strict`, or `None`; defaults to `Lax` in development and `None` in production |
-| `CLOUDINARY_CLOUD_NAME` | Required to enable uploads | Cloudinary cloud identifier |
-| `CLOUDINARY_API_KEY` | Required to enable uploads | Cloudinary API key |
-| `CLOUDINARY_API_SECRET` | Required to enable uploads | Cloudinary API secret; backend only |
-| `CLOUDINARY_FOLDER` | Optional | Upload folder; defaults to `isaiahwebdev/projects` with a project-slug subfolder |
-| `MEDIA_MAX_UPLOAD_BYTES` | Optional | Maximum bytes per image; defaults to `5242880` |
-| `MEDIA_MAX_IMAGES_PER_PROJECT` | Optional | Maximum images per project; defaults to `50` |
-
-There is no environment variable for the administrator password or session-signing secret.
-
-## Administrative CMS
-
-Open `/admin` on a running local frontend/API setup. For the unified development server, use <http://localhost:8080/admin>.
-
-### Initial administrator setup
-
-- The first administrator is created through a browser setup form, not through environment variables.
-- Setup is allowed only from loopback clients (`127.0.0.1` / `::1`) while `NODE_ENV` is not `production`.
-- Setup is rate limited and permanently closes once an administrator exists.
-- The administrator is stored in MongoDB under the fixed `_id` `admin`. A concurrent second setup attempt fails atomically.
-- Usernames must be 3–64 characters and may contain letters, numbers, dots, underscores, and hyphens.
-- Passwords must be 12–200 characters. No extra complexity rule is enforced.
-- The stored record contains a random salted `scrypt` password hash and a random per-administrator token-signing secret. Plaintext passwords are never stored.
-- Production onboarding is performed locally against the same database before or independently of production deployment.
-
-### Authentication and sessions
-
-- Passwords are verified with `scrypt` and constant-time comparison.
-- Sessions are stateless HMAC-SHA256 tokens with an eight-hour expiry.
-- The token is carried in an `HttpOnly` cookie named `portfolio_admin`, scoped to `/api/admin`; JavaScript does not read or persist it. A bearer token is also accepted for non-browser API clients.
-- `SameSite` is `Lax` in development and `None` in production, with an `ADMIN_COOKIE_SAMESITE` override. `Secure` is forced in production and whenever `SameSite=None` is used.
-- Sign-out clears the cookie. Because tokens are stateless, an already-issued token remains cryptographically valid until expiry; deleting or rotating the administrator record invalidates outstanding sessions.
-- Setup and login attempts are rate limited using the socket address rather than a spoofable forwarding header.
-- CORS uses a strict canonical origin allowlist. Admin requests accept credentials, and state-changing requests use JSON bodies. These controls, together with `HttpOnly` and `SameSite` cookie attributes, mitigate cross-site request forgery.
-- Authenticated project and certificate previews are marked `noindex, nofollow`.
-
-### Content operations
-
-The dashboard supports:
-
-- Project create, edit, delete, publish, unpublish, and authenticated preview.
-- Project ordering, featured selection, technologies, features, links, and status fields.
-- Certificate create, edit, delete, publish, unpublish, preview, and ordering controls through the reorder endpoint.
-- Image upload, manual image URLs, alt text, replacement, and cleanup of unreferenced Cloudinary assets.
-- Session status, sign-in, and sign-out.
-
-## Image uploads
-
-Cloudinary stores project images uploaded through the admin editor. Credentials are read only by the backend and must never be exposed in frontend JavaScript or committed to Git.
-
-- Required backend variables: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`.
-- Optional configuration: `CLOUDINARY_FOLDER`, `MEDIA_MAX_UPLOAD_BYTES`, and `MEDIA_MAX_IMAGES_PER_PROJECT`.
-- Accepted raster formats: JPEG, PNG, WebP, and GIF. SVG, HTML, and executable files are excluded.
-- Uploads are validated by declared type **and** leading-byte signatures.
-- Default limit: 5 MiB per image and 50 images per project.
-- Uploads are nested under a valid project slug subfolder when available.
-- Multiple images are supported; the editor uploads them sequentially and tracks per-row status.
-- The editor always offers a manual **Add image URL** fallback.
-- When Cloudinary is not configured, upload endpoints return a clear “not configured” error and every other CMS feature keeps working.
-- Cloudinary assets are only deleted after the database reference is removed and no other project still references the same `publicId`.
-
-Certificate images use URL fields in the CMS; they are not uploaded through the Cloudinary endpoint.
-
-## SEO and discoverability
-
-The preferred canonical origin is `https://isaiahweb.pages.dev`. Both frontend deployments remain independently accessible, but canonical metadata consistently points to the primary domain. This helps search engines consolidate signals; it does not by itself guarantee how either host will be indexed.
-
-Implemented SEO includes:
-
-- Page-specific titles and meta descriptions on public HTML pages.
-- Canonical links pointing to `https://isaiahweb.pages.dev`.
-- Open Graph metadata, including `og:url`, `og:image`, locale, and descriptions.
-- Twitter card metadata.
-- JSON-LD structured data such as person, website, `ItemList`, and `BreadcrumbList` blocks.
-- Project-specific metadata generated client-side for `/project?slug=<slug>` after a project resolves. The static shell defaults to `noindex, follow` for unresolved or not-found states.
-- Server-rendered `/projects/<slug>` pages from the backend that include complete metadata in the initial HTML response.
-- Crawlable project markup generated into `index.html` and `projects.html` by `scripts/generate-static-projects.mjs`.
-- `robots.txt` with `Allow: /` and a sitemap declaration.
-- `sitemap.xml` listing the six main public URLs, styled in browsers by `css/sitemap.css`.
-- `PUBLIC_SITE_URL` support for server-rendered project SEO URLs, with the canonical default baked in.
-
-The generated project markup is a snapshot of the production projects API. Keeping it fresh requires running the generator and deploying the updated static files; no publish webhook or build-time regeneration is configured in this repository. See [docs/static-project-generation.md](docs/static-project-generation.md).
-
-The public frontend pages load Google Analytics 4 through the shared `js/analytics.js` module with measurement ID `G-LF7NQ6SE9X`; the private admin page is excluded. Search Console configuration is separate.
-
-## Testing and quality assurance
+### Terminal 2: Frontend
 
 From the repository root:
 
 ```bash
-node --test tests/*.test.mjs
+npm install
+npm run dev
 ```
 
+- Frontend dev URL: `http://localhost:5173`.
+- Local API URL is configured by the root `.env.development` (`VITE_API_BASE_URL=http://localhost:8080` by default). Adjust if the backend `PORT` differs.
+- The root `.env.example` documents the frontend variables. Do not put secrets in frontend env files.
+
+### Verify local API routing
+
+1. Start the backend and frontend.
+2. Open browser DevTools Network on `http://localhost:5173`.
+3. Confirm requests go to `http://localhost:8080/api/content/...` (not `https://isaiahwebdev-api.onrender.com`).
+4. If you see CORS errors, confirm the backend is running, `VITE_API_BASE_URL` points to the correct local backend, and the backend `CORS_ORIGINS`/development defaults include the frontend origin.
+
+## Frontend Development
+
+From the repository root:
+
+```bash
+npm install
+npm run dev
+npm run build
+npm run lint
+```
+
+Build output: `dist/client`, `dist/server`, and the Cloudflare deploy configuration. The Cloudflare Vite plugin runs server code in workerd during dev/build.
+
+## Backend Development
+
 From `backend/`:
+
+```bash
+npm install
+npm start
+```
+
+For local development with env-file watching, use `npm run dev`.
+
+Tests:
 
 ```bash
 npm test
 ```
 
-Check that committed generated project markup matches the recorded production API response:
+The backend keeps its own `package.json` and lockfile. Do not merge frontend and backend dependency manifests.
 
-```bash
-node scripts/generate-static-projects.mjs --input tests/fixtures/production-projects-api.json --check
-```
+## Environment Variables
 
-Regenerate or verify against the live production API when appropriate:
+### Frontend (`.env.development` / deployment environment)
 
-```bash
-node scripts/generate-static-projects.mjs
-node scripts/generate-static-projects.mjs --check
-```
+- `VITE_API_BASE_URL` - Backend API base URL. Local dev: `http://localhost:8080` (via the root `.env.development`). Production fallback/default: `https://isaiahwebdev-api.onrender.com`.
+- `VITE_MEDIA_BASE_URL` - Base URL for relative CMS media paths. Default: `https://isaiahweb.pages.dev`.
+- `VITE_PUBLIC_SITE_URL` - Canonical site URL. Default: `https://isaiahweb.pages.dev`.
+- `VITE_EMAILJS_SERVICE_ID` - EmailJS service ID (public). Default fallback configured.
+- `VITE_EMAILJS_TEMPLATE_ID` - EmailJS template ID (public). Default fallback configured.
+- `VITE_EMAILJS_PUBLIC_KEY` - EmailJS public key. Default fallback configured.
 
-Rebuild Tailwind CSS from `tailwind-workspace/`:
+See the root `.env.example`. Local env files are gitignored; `.env.example` is kept for documentation.
 
-```bash
-npm run build
-```
+### Backend (`backend/.env`)
 
-No npm browser-test script is defined. Playwright helper directories may exist locally, but the documented automated suites above are the Node test-runner commands.
+See `backend/.env.example`. Key variables include `PORT`, `NODE_ENV`, `CORS_ORIGINS`, `MONGODB_URI`, `PUBLIC_SITE_URL`, Cloudinary credentials, and admin cookie/session settings. `PUBLIC_SITE_URL` is the frontend origin used for legacy page redirects and authenticated preview metadata; its production default is `https://isaiahweb.pages.dev`. Never commit secrets.
 
-Related references: [QUICK_REFERENCE.md](QUICK_REFERENCE.md), [SEO_VALIDATION_CHECKLIST.md](SEO_VALIDATION_CHECKLIST.md), and [docs/static-project-generation.md](docs/static-project-generation.md).
+## API / CMS
 
-## About the developer
+Public content endpoints (preserved):
 
-**Isaiah Yemi Adelowo** is a Computer Science student and developing software engineer whose interests include frontend development, responsive web design, JavaScript, backend integration, API-driven applications, UI/UX principles, and software problem-solving.
+- `GET /api/content/projects`
+- `GET /api/content/certificates`
+- `GET /api/content/certificates/:slug`
+- `GET /api/content/services`
+- `GET /api/content/services/:slug`
 
-This portfolio is both a public showcase and a practical exercise in building a content-managed, deployable application with a clear separation between static presentation and backend services.
+Admin endpoints remain under `/api/admin/*` with cookie-based session auth. The React admin uses these existing contracts.
 
-## Contact
+`GET /health` returns `200` with or without an `Origin` header so Render and monitoring probes work. Allowed browser origins still receive explicit CORS headers; wildcard CORS is never used. Other unknown routes keep the strict Origin gate.
 
-- **Portfolio:** [https://isaiahweb.pages.dev](https://isaiahweb.pages.dev)
-- **GitHub:** [https://github.com/KAOS-CODM](https://github.com/KAOS-CODM)
-- **Fiverr:** [https://www.fiverr.com/isaiahwebdev](https://www.fiverr.com/isaiahwebdev)
-- **Email:** [kaoskonseptech@gmail.com](mailto:kaoskonseptech@gmail.com)
+## SEO / Analytics / Discoverability
 
-## License
+- `robots.txt` is generated dynamically by `src/routes/robots[.]txt.js`.
+- `sitemap.xml` is generated dynamically by `src/routes/sitemap[.]xml.js` from the published Projects and Services APIs. If either content API fails, the route returns `503` instead of a successful, incomplete sitemap.
+- `wrangler.jsonc` routes both paths to the Worker first (`assets.run_worker_first`), so they are not shadowed by static assets.
+- `public/google9b1538b3ddfd9a52.html` is retained for Google Search Console verification.
+- `public/images/profile.jpg`, the three generated hero images, and `public/docs/Isaiah_Adelowo_CV.pdf` are the committed runtime assets referenced by the app.
+- Legacy `llms.txt`, `ai-catalog.json`, and `.well-known/ard.json` files remain local-only and are not part of the deployed application.
 
-Released under the [MIT License](LICENSE.md). Copyright notice in the repository: `Copyright (c) 4/17/2026 Isaiah WebDev`.
+GA4 Measurement ID `G-LF7NQ6SE9X` is integrated in the app root with SPA page-view tracking. The contact form emits a `contact_form_submit` event when submission is attempted.
+
+Canonical domain: `https://isaiahweb.pages.dev`.
+
+## Deployment
+
+- **Frontend target**: existing Cloudflare Pages/Workers deployment for `https://isaiahweb.pages.dev`.
+- **Backend target**: existing Render Web Service at `https://isaiahwebdev-api.onrender.com`.
+- **Independent Render frontend**: `https://isaiahwebdev.onrender.com` remains separate unless intentionally changed.
+
+This app is **not** a plain static Vite SPA. It uses TanStack Start SSR with `@cloudflare/vite-plugin` and a Worker entry (`src/server.js`, configured in `wrangler.jsonc`). Deploy using the Cloudflare build/deploy flow compatible with this configuration. Do not deploy by assuming `dist/client` alone is a complete static site.
+
+Before a production deploy, confirm `CORS_ORIGINS` on the backend includes the frontend origin and that admin cookie/CORS settings work cross-origin.
+
+## Important Directories and Files
+
+- `src/` - React/TanStack Start application, routes, components, API clients.
+- `public/` - Committed runtime assets (profile/hero images, CV) and Search Console verification.
+- `backend/src/` - Backend HTTP server, routes, stores, auth, media, schema loaders.
+- `backend/test/` - Backend test suite.
+- `backend/src/lib/projects-schema.mjs`, `backend/src/lib/certificates-schema.mjs` - Backend-owned schema modules used by the API.
+- `docs/` - Architecture, migration and phase documentation.
+- `assets/`, `data/`, `icon/`, `images/`, `logo/` - Historical source assets and data retained locally for reference; not served by the backend.
+- `wrangler.jsonc` - Cloudflare Worker entry configuration.
+- `.env.development`, `.env.example` - Local frontend configuration and documented template.
+- `backend/.env`, `backend/.env.example` - Local backend secrets and documented template.
+- `Base44-frontend-redesign/` - Local recovery copy only; ignored by Git.
+
+## Migration Notes
+
+- Base44 platform dependencies (`@base44/sdk`, `@base44/vite-plugin`, Base44 scripts/auth/error capture) were removed from the runtime.
+- The original static HTML/CSS/JS public frontend was replaced by the React app. The backend no longer renders or serves public pages; legacy backend page URLs redirect to the frontend.
+- The static sitemap generator and root `sitemap.xml`/`robots.txt` files were retired. `src/routes/sitemap[.]xml.js` and `src/routes/robots[.]txt.js` are the authoritative implementations.
+- The canonical frontend was moved from `custom/` to the repository root, and the backend from `custom/backend/` to `backend/`.
+- Original backend, CMS, MongoDB, Cloudinary, and admin API contracts were preserved.
+- `Base44-frontend-redesign/` remains on the local machine as recoverable source and is excluded from Git.

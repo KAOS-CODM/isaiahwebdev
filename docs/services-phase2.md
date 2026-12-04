@@ -53,7 +53,7 @@ sections: [
 - Duplicate section IDs, unsupported types, arbitrary fields, and unsafe image sources are rejected.
 - Draft records with no sections remain valid. Publishing rules are unchanged: at least one valid marketplace listing with exactly one preferred listing.
 
-Frontend and backend schema copies are still deliberately duplicated because the static frontend and API deploy independently. Parity tests compare normalization and validation results.
+The backend schema is authoritative. The frontend consumes normalized API data through `src/api/content.js`; no browser-side schema copy is required.
 
 ## Admin editor
 

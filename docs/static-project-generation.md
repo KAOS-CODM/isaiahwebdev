@@ -1,5 +1,11 @@
 # Static project generation
 
+> **Obsolete (historical reference only).** The static `projects.html`,
+> `index.html` and `js/` modules described below were removed when the React
+> frontend became the canonical public site. This document and
+> `scripts/generate-static-projects.mjs` are retained only to explain the old
+> migration workflow; they do not describe the current application.
+
 The project listing and homepage "Selected Work" section ship real project
 markup in their initial HTML. JavaScript still hydrates both sections from the
 shared loader, but crawlers, social previews and non-JS clients no longer see an
