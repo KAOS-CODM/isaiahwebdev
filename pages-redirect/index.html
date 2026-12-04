@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#070707" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta
+      name="description"
+      content="The IsaiahWebDev portfolio has moved to a new address."
+    />
+    <title>IsaiahWebDev — Portfolio has moved</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23f5b942'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Arial,sans-serif' font-size='26' font-weight='700' fill='%23070707'%3EIW%3C/text%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #070707;
+        --panel: #10100f;
+        --gold: #f5b942;
+        --gold-bright: #ffd36a;
+        --text: #f5f1e8;
+        --muted: #aaa69d;
+        --quiet: #77736b;
+        --line: rgba(245, 185, 66, 0.2);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        min-height: 100%;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        overflow-x: hidden;
+        background:
+          radial-gradient(ellipse 65% 45% at 50% -10%, rgba(245, 185, 66, 0.16), transparent 72%),
+          var(--ink);
+        color: var(--text);
+        font-family:
+          ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background-image:
+          linear-gradient(rgba(255, 255, 255, 0.033) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.033) 1px, transparent 1px);
+        background-size: 48px 48px;
+        -webkit-mask-image: radial-gradient(
+          ellipse 80% 60% at 50% 42%,
+          #000 10%,
+          transparent 76%
+        );
+        mask-image: radial-gradient(
+          ellipse 80% 60% at 50% 42%,
+          #000 10%,
+          transparent 76%
+        );
+      }
+
+      .card {
+        position: relative;
+        width: min(100%, 620px);
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        background:
+          linear-gradient(180deg, rgba(20, 20, 19, 0.97), rgba(9, 9, 9, 0.99));
+        box-shadow:
+          0 30px 90px rgba(0, 0, 0, 0.6),
+          inset 0 1px 0 rgba(255, 255, 255, 0.045);
+      }
+
+      .card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 12%;
+        right: 12%;
+        height: 1px;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          rgba(255, 211, 106, 0.85),
+          transparent
+        );
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 20px 24px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.065);
+      }
+
+      .brand-id {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+      }
+
+      .brand-mark {
+        display: grid;
+        width: 34px;
+        height: 34px;
+        place-items: center;
+        border-radius: 9px;
+        background: var(--gold);
+        color: #0b0b0b;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        box-shadow: 0 0 24px rgba(245, 185, 66, 0.2);
+      }
+
+      .wordmark {
+        font-size: 13px;
+        font-weight: 750;
+        letter-spacing: 0.17em;
+      }
+
+      .brand-note {
+        color: var(--quiet);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 10px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      main {
+        padding: clamp(30px, 6vw, 46px);
+      }
+
+      .kicker {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0;
+        color: var(--gold-bright);
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+      }
+
+      .kicker::before {
+        content: "";
+        width: 22px;
+        height: 1px;
+        background: var(--gold);
+      }
+
+      h1 {
+        max-width: 13ch;
+        margin: 17px 0 15px;
+        font-size: clamp(2.15rem, 6vw, 3.55rem);
+        font-weight: 720;
+        letter-spacing: -0.05em;
+        line-height: 0.98;
+        text-wrap: balance;
+      }
+
+      h1 span {
+        color: var(--gold);
+      }
+
+      .lede {
+        max-width: 44ch;
+        margin: 0;
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.65;
+      }
+
+      .destination {
+        display: inline-block;
+        max-width: 100%;
+        margin-top: 18px;
+        padding: 7px 10px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.075);
+        border-radius: 7px;
+        background: rgba(255, 255, 255, 0.035);
+        color: #c9c4b9;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 11px;
+        letter-spacing: 0.01em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 26px;
+        padding: 14px 20px;
+        border-radius: 10px;
+        background: var(--gold);
+        color: #0b0b0b;
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        text-decoration: none;
+        box-shadow: 0 10px 30px rgba(245, 185, 66, 0.14);
+        transition:
+          background 160ms ease,
+          transform 160ms ease,
+          box-shadow 160ms ease;
+      }
+
+      .cta:hover {
+        background: var(--gold-bright);
+        box-shadow: 0 14px 36px rgba(245, 185, 66, 0.2);
+        transform: translateY(-1px);
+      }
+
+      .cta:active {
+        transform: translateY(0);
+      }
+
+      .cta:focus-visible {
+        outline: 2px solid var(--gold-bright);
+        outline-offset: 3px;
+      }
+
+      .cta-arrow {
+        font-size: 16px;
+        line-height: 1;
+        transition: transform 160ms ease;
+      }
+
+      .cta:hover .cta-arrow {
+        transform: translateX(2px);
+      }
+
+      .auto {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin: 18px 0 0;
+        color: var(--quiet);
+        font-size: 11px;
+        letter-spacing: 0.02em;
+      }
+
+      .pulse {
+        width: 6px;
+        height: 6px;
+        flex: 0 0 auto;
+        border-radius: 999px;
+        background: var(--gold);
+        box-shadow: 0 0 12px rgba(245, 185, 66, 0.65);
+        animation: pulse 1s ease-in-out infinite;
+      }
+
+      .progress {
+        height: 2px;
+        margin-top: 24px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.07);
+      }
+
+      .progress::after {
+        content: "";
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, var(--gold), var(--gold-bright));
+        transform-origin: left;
+        animation: progress 1s linear forwards;
+      }
+
+      .noscript {
+        margin: 14px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.55;
+      }
+
+      footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 15px 24px 18px;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+        color: var(--quiet);
+        font-size: 10px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      footer span:last-child {
+        text-align: right;
+      }
+
+      @media (max-width: 520px) {
+        body {
+          padding: 14px;
+        }
+
+        .card {
+          border-radius: 19px;
+        }
+
+        .brand {
+          padding: 17px 19px;
+        }
+
+        .brand-note {
+          display: none;
+        }
+
+        main {
+          padding: 28px 22px 30px;
+        }
+
+        .cta {
+          width: 100%;
+        }
+
+        footer {
+          flex-direction: column;
+          align-items: flex-start;
+          padding: 14px 19px 17px;
+        }
+
+        footer span:last-child {
+          text-align: left;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          scroll-behavior: auto !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+    <script>
+      (() => {
+        const base = "https://isaiahweb.klasikyemite04.workers.dev";
+        const target = new URL(base);
+        target.pathname = window.location.pathname || "/";
+        target.search = window.location.search || "";
+        target.hash = window.location.hash || "";
+
+        const manualLink = document.getElementById("manual-link");
+        if (manualLink) {
+          manualLink.href = target.toString();
+        }
+
+        window.setTimeout(() => {
+          window.location.replace(target.toString());
+        }, 1000);
+      })();
+    </script>
+  </head>
+  <body>
+    <main class="card" aria-labelledby="page-title">
+      <header class="brand">
+        <div class="brand-id">
+          <div class="brand-mark" aria-hidden="true">IW</div>
+          <div class="wordmark">ISAIAHWEBDEV</div>
+        </div>
+        <div class="brand-note">Portfolio / New address</div>
+      </header>
+
+      <div class="page-body">
+        <p class="kicker">This address has moved</p>
+        <h1 id="page-title">The portfolio has a <span>new home.</span></h1>
+        <p class="lede">
+          IsaiahWebDev is now live at a new address. You are being redirected
+          automatically, and your current page will be preserved.
+        </p>
+        <code class="destination">isaiahweb.klasikyemite04.workers.dev</code>
+
+        <a
+          id="manual-link"
+          class="cta"
+          href="https://isaiahweb.klasikyemite04.workers.dev/"
+        >
+          Visit the New Portfolio
+          <span class="cta-arrow" aria-hidden="true">&rarr;</span>
+        </a>
+
+        <p class="auto" role="status">
+          <span class="pulse" aria-hidden="true"></span>
+          Redirecting automatically in 1 second...
+        </p>
+
+        <noscript>
+          <p class="noscript">
+            Automatic redirection needs JavaScript. The link above still takes
+            you to the new portfolio.
+          </p>
+        </noscript>
+
+        <div class="progress" aria-hidden="true"></div>
+      </div>
+
+      <footer>
+        <span>IsaiahWebDev</span>
+        <span>Full-stack web development</span>
+      </footer>
+    </main>
+  </body>
+</html>
