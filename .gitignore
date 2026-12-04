@@ -1,92 +1,114 @@
-# Backup files
+# Environment
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Dependencies / build output
+node_modules/
+dist/
+.wrangler/
+.tanstack/
+.dev.vars*
+
+# Generated TanStack Router tree
+src/routeTree.gen.ts
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
+*.sw?
+
+# Backups / temp
 *.backup
 *.backup.*
 *.temp
 *.old
 *~
+*.sh
 
-# HTML backups
-*.html.backup
-
-# Script backups and temporary files
-niclear_fix_final.sh
-fix-titles.sh
-fix_titles.sh
-fix_index_title.py
-remove-duplicates.sh
-verify-fix.sh
-verify_all.sh
-domain_check.sh
-final_verification.sh
-check_clean_state.sh
-safe_cleanup.sh
-
-# Documentation (keep README.md and SEO optimization guides, remove others)
-RENDER_DEPLOYMENT.md
-DEPLOYMENT_CHECKLIST.md
-PROJECT_IMPROVEMENTS.md
-GITHUB_SETUP_GUIDE.md
-SSH_DEPLOYMENT_GUIDE.md
-seo_report.md
-
-# SEO Optimization Documentation (KEEP - Important reference)
-!SEO_VALIDATION_CHECKLIST.md
-!CHANGES_SUMMARY.md
-!QUICK_REFERENCE.md
-
-# Test files
-test-simple.html
+# Local tooling / artifacts
+.playwright-cli/
+.playwright-mcp/
+test_output.txt
+output.txt
+output2.txt
+p.txt
+pout.txt
 readme1.md
 
-# System files
-.DS_Store
-Thumbs.db
-
-# We don't need webfonts directory (using CDN)
-webfonts/
-
-# Temporary scripts
-*.sh
-!check-seo.sh  # Keep if you want this o
-
-# CSS backup files
-css/*.backup
-css/*.backup.*
-css/
-
-# Re-include only the root CSS directory so specific public stylesheets can be
-# committed; nested css/ directories stay ignored.
-!/css/
-/css/*
-#Files that are to be exempted from ignore
-!/css/styles.css
-!/css/certificates-public.css
-!/css/services-public.css
-!/css/sitemap.css
-
-# Local development dependencies and tools
-node_modules/
+# Local python helper (legacy)
 serve_local.py
 
-# Local Playwright MCP browser tooling and artifacts
-.playwright-mcp/
+# Local recovery copies only - never committed
+/Base44-frontend-redesign/
+/custom/
 
+# Obsolete root tests (retired static frontend; import removed js/* modules or read deleted HTML)
+tests/admin-api-services.test.mjs
+tests/admin-api.test.mjs
+tests/analytics-events.test.mjs
+tests/certificates-public.test.mjs
+tests/certificates-schema.test.mjs
+tests/homepage-schema.test.mjs
+tests/homepage-work.test.mjs
+tests/project-detail-page.test.mjs
+tests/projects-loader.test.mjs
+tests/projects-schema.test.mjs
+tests/service-detail-page.test.mjs
+tests/services-page.test.mjs
+tests/services-schema.test.mjs
+tests/services-sections.test.mjs
+tests/services-sitemap.test.mjs
+tests/static-projects.test.mjs
 
-# Playwright browser artifacts
-.playwright-cli/
+# Obsolete scripts (generators marked historical; dynamic routes now canonical)
+scripts/generate-services-sitemap.mjs
+scripts/generate-static-projects.mjs
 
-# Temporary test output
-output.txt
-output2.txt
-p.txt
-pout.txt
-test_output.txt
-# Playwright browser artifacts
-.playwright-cli/
+# Tailwind workspace migration artifact (469 tracked deletions; 4 config files retained locally)
+/tailwind-workspace/
 
-# Temporary test output
-output.txt
-output2.txt
-p.txt
-pout.txt
-test_output.txt
+# Retired backend files (kept locally, removed from Git tracking)
+backend/src/routes/project-pages.js
+backend/src/routes/static.js
+backend/src/lib/static-site.js
+
+# Public SEO assets - now served dynamically via TanStack Start routes;
+# static files remain on disk but are not tracked
+/public/sitemap.xml
+/public/robots.txt
+
+# Local-only legacy public assets (not referenced by the React app; kept on disk)
+/public/.well-known/
+/public/assets/
+/public/css/
+/public/data/
+/public/docs/resume.pdf
+/public/icon/
+/public/logo/
+/public/ai-catalog.json
+/public/llms.txt
+/public/images/*
+!/public/images/profile.jpg
+!/public/images/fdd57332cf40b1b51adb6f9af54fb12a_generated_d971b2a1.png
+!/public/images/2599667c01cc8b72575977cd7aa3a6f0_generated_0a3c3f2b.png
+!/public/images/05867a345d5dc68996b37095b1f13c92_generated_a9ff9a7e.png
+
+# Local-only legacy duplicates inside preserved source directories
+/images/*_generated_*.png
+/assets/fontawesome-free-5.15.4-web/css/svg*.css
+/assets/fontawesome-free-5.15.4-web/css/v4-font-face*.css
+/assets/fontawesome-free-5.15.4-web/css/v5-font-face*.css
+/assets/fontawesome-free-5.15.4-web/webfonts/fa-v4compatibility.woff2
+
+# Local audit/migration reports
+/PHASEA_REPORT.md
+/PHASE3_REPORT.md
+/base44-frontend-migration-audit-report.md
