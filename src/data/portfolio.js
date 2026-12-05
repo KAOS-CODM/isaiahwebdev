@@ -1,3 +1,4 @@
+
 // All content here is taken from Isaiah's existing portfolio (isaiahweb.pages.dev),
 // his resume page and his public GitHub profile. Nothing invented.
 
@@ -53,7 +54,8 @@ export const skillGroups = [
         id: "frontend",
         index: "01",
         title: "Frontend",
-        note: "Where most of the work happens — interfaces that hold up on a real device, not just in a mockup.",
+        icon: "code",
+        note: "Building responsive, accessible web interfaces with HTML, CSS, JavaScript, TypeScript, React and Tailwind CSS. Focused on usability, clear layouts and consistent experiences across screen sizes.",
         primary: true,
         items: [
             "HTML5",
@@ -70,14 +72,23 @@ export const skillGroups = [
         id: "backend",
         index: "02",
         title: "Backend",
-        note: "Enough server-side work to finish a product, not just the screen.",
-        items: ["Node.js", "Express.js", "REST APIs", "JWT auth", "Python", "FastAPI"],
+        icon: "server",
+        note: "Developing the server-side functionality behind web applications, including REST APIs, application logic and authentication workflows using Node.js, Express.js, Python and FastAPI.",
+        items: [
+            "Node.js",
+            "Express.js",
+            "REST APIs",
+            "JWT auth",
+            "Python",
+            "FastAPI",
+        ],
     },
     {
         id: "data",
         index: "03",
         title: "Data & services",
-        note: "Wiring interfaces to real data and third-party services.",
+        icon: "database",
+        note: "Connecting applications to databases, managing structured data, integrating external APIs and working with cloud and payment services to support real application workflows.",
         items: [
             "MongoDB",
             "Mongoose",
@@ -93,14 +104,24 @@ export const skillGroups = [
         id: "tools",
         index: "04",
         title: "Tools & workflow",
-        note: "The everyday kit: version control, the browser, the terminal.",
-        items: ["Git & GitHub", "Vite", "Docker", "VS Code", "DevTools", "Figma", "PWA"],
+        icon: "wrench",
+        note: "Using development tools and workflows for source control, project building, debugging, interface planning and application delivery, from local development through deployment.",
+        items: [
+            "Git & GitHub",
+            "Vite",
+            "Docker",
+            "VS Code",
+            "DevTools",
+            "Figma",
+            "PWA",
+        ],
     },
     {
         id: "exploring",
         index: "05",
         title: "Currently exploring",
-        note: "What I'm learning next — in the open, not claimed as expertise.",
+        icon: "compass",
+        note: "Areas of ongoing learning and experimentation, including advanced React patterns, AI-assisted development, developer tooling and secure web development practices. These are learning interests, not claims of established expertise.",
         items: [
             "Deeper React patterns",
             "AI-assisted development workflows",

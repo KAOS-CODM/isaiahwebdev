@@ -7,21 +7,16 @@ export const Route = createFileRoute('/data/skills.json')({
     handlers: {
       GET: async () => {
         try {
-          const skillCards = skillGroups.map((group) => ({
-            icon: `fas fa-${group.id}`,
-            title: group.title,
-            description: group.note,
-          }));
-
-          const skillCategories = skillGroups.map((group) => ({
-            name: group.title,
-            icon: `fas fa-${group.id}`,
-            skills: group.items,
-          }));
-
           const data = {
-            skillCards,
-            skillCategories,
+            categories: skillGroups.map((group) => ({
+              id: group.id,
+              index: group.index,
+              name: group.title,
+              description: group.note,
+              icon: group.icon,
+              primary: Boolean(group.primary),
+              skills: group.items,
+            })),
           };
 
           return new Response(JSON.stringify(data, null, 2), {
@@ -35,11 +30,7 @@ export const Route = createFileRoute('/data/skills.json')({
           console.error('Failed to generate skills.json:', err);
 
           return new Response(
-            JSON.stringify(
-              { skillCards: [], skillCategories: [] },
-              null,
-              2,
-            ),
+            JSON.stringify({ categories: [] }, null, 2),
             {
               status: 503,
               headers: {
